@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#EEF1F4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#131B30" media="(prefers-color-scheme: dark)">
+  <title>条件を確認する｜中央線・京阪沿線の部屋さがし</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Shippori+Mincho+B1:wght@600;800&display=swap">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body class="cond-page">
+  <header class="masthead">
+    <nav class="crumbs" aria-label="ページ移動">
+      <a href="./">トップ</a>
+      <a href="properties.html">物件を見る</a>
+    </nav>
+    <h1>条件を確認する</h1>
+    <div id="banner"></div>
+    <p class="lede" id="lede">条件を読み込んでいます。</p>
+  </header>
+
+  <main id="cond" class="cond" tabindex="-1"></main>
+
+  <div class="editbar" id="editbar" hidden>
+    <div class="editbar-inner">
+      <button type="button" class="btn" id="edit-cancel">やめる</button>
+      <button type="button" class="btn primary" id="edit-save">保存する</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="save-dialog" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="save-title">
+      <h2 id="save-title" tabindex="-1">保存のしかたを選ぶ</h2>
+
+      <section class="opt">
+        <h3>GitHub に保存する</h3>
+        <p>どの端末からでも、ふたりとも同じ条件を見られます。最初の1回だけ、GitHub のトークンを登録します。</p>
+        <details class="howto">
+          <summary>トークンの作り方</summary>
+          <ol>
+            <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub のトークン作成画面</a>を開く</li>
+            <li>名前に「house_hunting 条件の保存」などと入れて、有効期限を選ぶ</li>
+            <li>Repository access で「Only select repositories」を選び、house_hunting だけを選ぶ</li>
+            <li>Permissions の「Contents」を「Read and write」にする</li>
+            <li>「Generate token」を押し、github_pat_ で始まる文字列をコピーして下の欄に貼る</li>
+          </ol>
+        </details>
+        <label class="field">
+          <span>トークン</span>
+          <input type="password" id="token-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_">
+        </label>
+        <label class="check"><input type="checkbox" id="token-remember" checked> この端末に覚えておく</label>
+        <button type="button" class="btn primary wide" id="save-github">GitHub に保存する</button>
+        <p class="fine">トークンはこの端末のブラウザにだけ保存し、GitHub 以外には送りません。</p>
+      </section>
+
+      <section class="opt">
+        <h3>この端末だけで使う</h3>
+        <p>この端末の物件の判定にすぐ反映されます。ほかの端末や相手のスマホには反映されません。</p>
+        <button type="button" class="btn wide" id="save-local">この端末に保存する</button>
+      </section>
+
+      <section class="opt">
+        <h3>GitHub の画面で直す</h3>
+        <p>条件の内容をコピーして、GitHub の編集画面を開きます。中身をすべて貼り替えて「Commit changes」を押してください。</p>
+        <button type="button" class="btn wide" id="save-copy">コピーして GitHub を開く</button>
+        <textarea class="copy-fallback" id="copy-fallback" rows="6" readonly hidden></textarea>
+      </section>
+
+      <button type="button" class="btn ghost wide" id="save-cancel">保存せずに戻る</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <footer class="colophon">
+    <p class="footnote" id="footnote"></p>
+  </footer>
+
+  <script src="assets/core.js" defer></script>
+  <script src="assets/conditions.js" defer></script>
+</body>
+</html>

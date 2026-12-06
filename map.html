@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#EEF1F4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#131B30" media="(prefers-color-scheme: dark)">
+  <title>地図で見る｜中央線・京阪沿線の部屋さがし</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Shippori+Mincho+B1:wght@600;800&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body class="map-page">
+  <header class="masthead">
+    <nav class="crumbs" aria-label="ページ移動">
+      <a href="properties.html" id="back-link">物件を見る</a>
+      <a href="./">トップ</a>
+    </nav>
+    <h1 id="title">地図で見る</h1>
+    <p class="lede" id="lede">地図を読み込んでいます。</p>
+  </header>
+
+  <main class="mapwrap">
+    <div id="map" class="map" role="region" aria-label="物件と最寄り駅・スーパーの地図"></div>
+    <ul class="map-legend" aria-label="地図の記号">
+      <li><span class="pin home" aria-hidden="true">家</span>物件のあたり</li>
+      <li><span class="pin station" aria-hidden="true">駅</span>最寄り駅</li>
+      <li><span class="pin market" aria-hidden="true">買</span>スーパー</li>
+    </ul>
+
+    <section class="near-list" aria-labelledby="h-st">
+      <h2 id="h-st">最寄り駅</h2>
+      <ul id="station-list"></ul>
+    </section>
+
+    <section class="near-list" aria-labelledby="h-sm">
+      <h2 id="h-sm">近くのスーパー</h2>
+      <p class="listing-super" id="listing-super"></p>
+      <ul id="super-list"><li class="muted">地図データからスーパーを探しています。</li></ul>
+    </section>
+
+    <div class="actions" id="map-actions"></div>
+    <p class="map-note" id="map-note"></p>
+  </main>
+
+  <footer class="colophon">
+    <p class="footnote">地図：地理院タイル（国土地理院）。駅と物件の位置：国土地理院の住所検索。スーパーの位置：© OpenStreetMap contributors。</p>
+  </footer>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
+  <script src="assets/core.js" defer></script>
+  <script src="assets/map.js" defer></script>
+</body>
+</html>

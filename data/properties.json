@@ -1,15 +1,7 @@
 {
   "checkedAt": "2026-12-06",
   "source": "LIFULL HOME'S",
-  "criteria": {
-    "rooms": { "ok": 4.5, "near": 4.0 },
-    "floor": { "ok": 5, "near": 3 },
-    "walk": { "ok": 7, "near": 10 },
-    "supermarket": { "ok": 400, "near": 800 },
-    "burners": { "ok": 2 },
-    "budget": { "ok": 160000, "near": 170000 }
-  },
-  "stations": ["本町", "堺筋本町", "谷町四丁目", "森ノ宮", "天満橋", "北浜", "京橋", "淀屋橋"],
+  "searchedWith": "8駅それぞれ駅徒歩10分以内・賃料17万円以下・2DK／2LDK／3DK／3LDKで検索し、3階以上・管理費込み17万円以下の部屋を確認",
   "properties": [
     {
       "id": "purerise-kyobashi-6f",

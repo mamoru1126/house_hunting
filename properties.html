@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#EEF1F4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#131B30" media="(prefers-color-scheme: dark)">
+  <title>物件を見る｜中央線・京阪沿線の部屋さがし</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Shippori+Mincho+B1:wght@600;800&display=swap">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <a class="skip" href="#list">物件一覧へ移動</a>
+
+  <header class="masthead">
+    <nav class="crumbs" aria-label="ページ移動">
+      <a href="./">トップ</a>
+      <a href="conditions.html">条件を確認する</a>
+    </nav>
+    <h1>物件を見る</h1>
+    <div id="banner"></div>
+    <p class="lede" id="lede">掲載を読み込んでいます。</p>
+
+    <section class="legend" aria-labelledby="legend-title">
+      <h2 id="legend-title">はんこの見方</h2>
+      <ul class="legend-keys">
+        <li><span class="stamp-mini ok" aria-hidden="true">済</span>条件クリア</li>
+        <li><span class="stamp-mini near" aria-hidden="true">△</span>あと少し</li>
+        <li><span class="stamp-mini unknown" aria-hidden="true">？</span>掲載に記載なし</li>
+        <li><span class="stamp-mini ng" aria-hidden="true">外</span>条件外</li>
+      </ul>
+      <details class="legend-more">
+        <summary>判定の基準を見る</summary>
+        <dl class="legend-rules" id="legend-rules"></dl>
+        <p class="legend-link"><a href="conditions.html">条件を変える</a></p>
+      </details>
+    </section>
+  </header>
+
+  <nav class="toolbar" aria-label="駅で絞り込む">
+    <div class="chips" id="station-chips" role="group" aria-label="駅で絞り込む"></div>
+  </nav>
+
+  <div class="controls">
+    <div class="toolbar-row">
+      <label class="sort">
+        <span>並び順</span>
+        <select id="sort">
+          <option value="recommend">条件に近い順</option>
+          <option value="price">家賃が安い順</option>
+          <option value="walk">駅に近い順</option>
+          <option value="new">築年が新しい順</option>
+          <option value="area">広い順</option>
+        </select>
+      </label>
+      <button type="button" class="fav-filter" id="fav-filter" aria-pressed="false">★ 気になるだけ</button>
+    </div>
+    <p class="jump" id="jump"></p>
+  </div>
+
+  <main id="list" tabindex="-1">
+    <noscript><p class="empty">このページの表示には JavaScript が必要です。</p></noscript>
+  </main>
+
+  <footer class="colophon">
+    <details class="excluded">
+      <summary>浴室乾燥機の記載がなく外した物件</summary>
+      <p>ほかの条件はそこそこ合うものの、掲載に浴室乾燥機の記載がなかった部屋です。後付けや記載漏れのこともあるので、気になれば問い合わせて確認してください。</p>
+      <ul id="excluded-list"></ul>
+    </details>
+
+    <details class="method">
+      <summary>この一覧の作り方と注意</summary>
+      <ul>
+        <li id="method-search">LIFULL HOME'S で8駅を検索し、掲載ページを1件ずつ確認しています。</li>
+        <li>SUUMO など一部のサイトは自動で読めなかったため、HOME'S に出ていない部屋はこの一覧に入っていません。</li>
+        <li>1995年以前に建った物件は、確認したものすべてに浴室乾燥機の記載がなかったため、残りは詳しい確認を省いています。</li>
+        <li>間取り図と写真は、各物件の「間取り図と写真を見る」から掲載元で見てください（このページには転載していません）。</li>
+        <li>駅までの徒歩分数とスーパーまでの距離は掲載の表記です。スーパーの徒歩分は80mを1分として計算しています。</li>
+        <li>判定は「条件を確認する」の内容で行います。条件を変えると判定はすぐ変わりますが、条件を広げた分の物件は探し直すまで出てきません。</li>
+        <li>家賃や空室はすぐ変わります。問い合わせのときに、空室かどうかと費用をあらためて確認してください。</li>
+      </ul>
+    </details>
+    <p class="footnote" id="footnote"></p>
+  </footer>
+
+  <script src="assets/core.js" defer></script>
+  <script src="assets/properties.js" defer></script>
+</body>
+</html>
