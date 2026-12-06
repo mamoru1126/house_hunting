@@ -31,6 +31,19 @@
     source: document.getElementById('map-source')
   };
 
+  /* うまくいかなかった理由を画面に残す */
+  function diag(label, err) {
+    var box = document.getElementById('diag');
+    var list = document.getElementById('diag-list');
+    if (!box || !list) return;
+    var msg = err && (err.message || String(err));
+    var li = document.createElement('li');
+    li.textContent = label + '：' + (msg || '不明なエラー');
+    list.appendChild(li);
+    box.hidden = false;
+    if (window.console) console.warn('[house-hunting]', label, err);
+  }
+
   /* ---------- 計算と書式 ---------- */
 
   function dist(a, b) {
@@ -248,8 +261,9 @@
           if (items.length) H.writeStore(OSM_CACHE + id, { at: Date.now(), items: items });
           return { items: items, source: 'osm' };
         })
-        .catch(function () {
+        .catch(function (err) {
           window.clearTimeout(timer);
+          diag('OpenStreetMap（' + OVERPASS[i].split('/')[2] + '）', err);
           return attempt(i + 1);
         });
     }
@@ -257,8 +271,11 @@
   }
 
   function findSupermarkets(gm, home) {
-    var first = gm ? supermarketsFromGoogle(gm, home) : Promise.reject(new Error('no google'));
-    return first.catch(function () { return supermarketsFromOsm(home); });
+    var first = gm ? supermarketsFromGoogle(gm, home) : Promise.reject(new Error('Google マップが読み込めていません'));
+    return first.catch(function (err) {
+      diag('Google のスーパー検索（Places API）', err && err.message === 'empty' ? new Error('900m以内に該当なし') : err);
+      return supermarketsFromOsm(home);
+    });
   }
 
   /* ---------- 徒歩の時間（Routes API） ---------- */
@@ -268,6 +285,7 @@
     var latLng = function (p) { return { waypoint: { location: { latLng: { latitude: p[0], longitude: p[1] } } } }; };
     return fetch('https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix', {
       method: 'POST',
+      referrerPolicy: 'no-referrer-when-downgrade',
       headers: {
         'Content-Type': 'application/json',
         'X-Goog-Api-Key': MAPS_KEY,
@@ -281,8 +299,12 @@
       })
     })
       .then(function (res) {
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        return res.json();
+        if (res.ok) return res.json();
+        return res.text().then(function (t) {
+          var m = '';
+          try { m = JSON.parse(t).error.message; } catch (e) { m = t.slice(0, 200); }
+          throw new Error('HTTP ' + res.status + ' ' + m);
+        });
       })
       .then(function (rows) {
         var out = [];
@@ -447,7 +469,8 @@
             els.note.textContent = '徒歩の時間は Google の徒歩ルートで計算しています（物件のあたりから）。';
           });
         })
-        .catch(function () {
+        .catch(function (err) {
+          diag('Google の徒歩ルート（Routes API）', err);
           els.note.textContent = '徒歩の時間は、直線距離を1.3倍して分速80mで割った目安です。';
         });
     })

@@ -1581,3 +1581,20 @@ body.dialog-open {
   font-weight: 700;
   color: var(--shu);
 }
+
+.diag {
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.diag summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.diag ul {
+  margin: 6px 0 0;
+  padding-left: 1.2em;
+  overflow-wrap: anywhere;
+}
