@@ -208,58 +208,35 @@
 
   /* ---------- スーパーを探す ---------- */
 
-  /* Google の店舗データ（Places API (New)）
-     Google の分類で「スーパー」になっていないお店（食料品店扱いなど）も多いので、
-     分類での検索と「スーパー」の文字検索を両方かけて、まとめてから絞り込む。 */
-  var NOT_SUPER_TYPES = ['convenience_store', 'drugstore', 'pharmacy', 'liquor_store', 'gas_station', 'restaurant', 'cafe', 'bakery'];
-  var NOT_SUPER_NAMES = /セブン-?イレブン|ファミリーマート|ローソン|ミニストップ|デイリーヤマザキ|ポプラ|セイコーマート|NewDays|ニューデイズ|ドラッグ|薬局|ダイソー|酒/;
-
-  function boundsAround(home, r) {
-    var dLat = r / 111320;
-    var dLng = r / (111320 * Math.cos(home[0] * Math.PI / 180));
-    return { south: home[0] - dLat, north: home[0] + dLat, west: home[1] - dLng, east: home[1] + dLng };
+  /* 載せるのはスーパーのチェーン店だけ（店名で判定） */
+  var CHAINS = [
+    'ライフ', '万代', 'コノミヤ', 'イオン', 'マックスバリュ', 'ダイエー', 'グルメシティ', 'フーディアム',
+    'フレスコ', '業務スーパー', '成城石井', 'KOHYO', 'コーヨー', '光洋', '阪急オアシス', '関西スーパー',
+    'スーパー玉出', 'イズミヤ', 'デイリーカナート', 'ピーコック', '平和堂', 'サンディ', 'ラ・ムー',
+    '西友', 'オーケー', 'ロピア', 'トップワールド', '生鮮館なかやま', 'サボイ', '食品館アプロ', 'スーパーサンコー', 'まいばすけっと', 'デイリーマート', 'MaxValu', 'AEON', 'LIFE'
+  ];
+  function isChain(name) {
+    var n = String(name || '').normalize('NFKC');
+    return CHAINS.some(function (c) { return n.indexOf(c.normalize('NFKC')) !== -1; });
   }
 
+  /* Google の店舗データ（Places API (New)）：「食料品店」の分類で探す */
   function supermarketsFromGoogle(gm, home) {
-    var FIELDS = ['id', 'displayName', 'location', 'primaryType', 'types'];
     return gm.importLibrary('places').then(function (lib) {
-      var byType = lib.Place.searchNearby({
-        fields: FIELDS,
+      return lib.Place.searchNearby({
+        fields: ['id', 'displayName', 'location'],
         locationRestriction: { center: { lat: home[0], lng: home[1] }, radius: SEARCH_RADIUS },
-        includedTypes: ['supermarket', 'grocery_store'],
+        includedTypes: ['grocery_store'],
         maxResultCount: 20,
         rankPreference: lib.SearchNearbyRankPreference.DISTANCE,
         language: 'ja',
         region: 'jp'
-      }).catch(function (err) { diag('Google のスーパー検索（分類）', err); return { places: [] }; });
-
-      var byText = lib.Place.searchByText({
-        textQuery: 'スーパー',
-        fields: FIELDS,
-        locationRestriction: boundsAround(home, SEARCH_RADIUS),
-        maxResultCount: 20,
-        language: 'ja',
-        region: 'jp'
-      }).catch(function (err) { diag('Google のスーパー検索（文字）', err); return { places: [] }; });
-
-      return Promise.all([byType, byText]);
-    }).then(function (results) {
-      var seen = {};
-      var list = [];
-      results.forEach(function (res) {
-        (res.places || []).forEach(function (pl) {
-          var key = pl.id || (pl.displayName + pl.location.lat());
-          if (seen[key]) return;
-          seen[key] = true;
-          var name = pl.displayName || 'スーパー';
-          var types = pl.types || [];
-          var isSuper = pl.primaryType === 'supermarket' || types.indexOf('supermarket') !== -1;
-          if (!isSuper && NOT_SUPER_TYPES.indexOf(pl.primaryType) !== -1) return;
-          if (NOT_SUPER_NAMES.test(name)) return;
-          var item = { name: name, lat: pl.location.lat(), lng: pl.location.lng() };
-          if (dist(home, [item.lat, item.lng]) > SEARCH_RADIUS) return;
-          list.push(item);
-        });
+      });
+    }).then(function (res) {
+      var list = (res.places || []).filter(function (pl) {
+        return isChain(pl.displayName);
+      }).map(function (pl) {
+        return { name: pl.displayName, lat: pl.location.lat(), lng: pl.location.lng() };
       });
       if (!list.length) throw new Error('empty');
       return { items: list, source: 'google' };
@@ -292,7 +269,7 @@
               lat: e.lat != null ? e.lat : (e.center && e.center.lat),
               lng: e.lon != null ? e.lon : (e.center && e.center.lon)
             };
-          }).filter(function (s) { return s.lat != null && s.lng != null; });
+          }).filter(function (s) { return s.lat != null && s.lng != null && isChain(s.name); });
           if (items.length) H.writeStore(OSM_CACHE + id, { at: Date.now(), items: items });
           return { items: items, source: 'osm' };
         })
@@ -308,7 +285,7 @@
   function findSupermarkets(gm, home) {
     var first = gm ? supermarketsFromGoogle(gm, home) : Promise.reject(new Error('Google マップが読み込めていません'));
     return first.catch(function (err) {
-      diag('Google のスーパー検索（Places API）', err && err.message === 'empty' ? new Error('900m以内に該当なし') : err);
+      diag('Google のスーパー検索（Places API）', err && err.message === 'empty' ? new Error('900m以内にチェーンのスーパーなし') : err);
       return supermarketsFromOsm(home);
     });
   }
@@ -428,7 +405,7 @@
             '<a class="linkish" href="' + dirUrl(origin, [s.lat, s.lng]) + '" target="_blank" rel="noopener">Googleマップで道順を見る</a></li>';
         }).join('');
         els.source.textContent = superSource === 'google'
-          ? 'スーパーは Google の店舗情報から、このあたりに近い順に出しています。'
+          ? 'スーパーは Google の店舗情報（食料品店）のうち、チェーン店だけを近い順に出しています。'
           : 'スーパーは OpenStreetMap の登録から出しています（登録されていないお店は出ません）。';
       }
 
