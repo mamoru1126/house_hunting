@@ -84,10 +84,9 @@
   }
 
   function renderChips() {
-    var all = ['all'].concat(H.candidateStations(cond));
-    els.chips.innerHTML = all.map(function (s) {
+    els.chips.innerHTML = H.candidateStations(cond).map(function (s) {
       var count = evaluated.filter(function (e) { return matchesStation(e, s); }).length;
-      var label = s === 'all' ? 'すべて' : s;
+      var label = s;
       return '<button type="button" class="chip" data-station="' + esc(s) + '" aria-pressed="' + (state.station === s) + '"' +
         (count === 0 ? ' disabled' : '') + '>' + esc(label) + '<span class="n">' + count + '</span></button>';
     }).join('');
@@ -255,7 +254,8 @@
   els.chips.addEventListener('click', function (ev) {
     var btn = ev.target.closest('.chip');
     if (!btn || btn.disabled) return;
-    state.station = btn.getAttribute('data-station');
+    var s = btn.getAttribute('data-station');
+    state.station = state.station === s ? 'all' : s;
     renderAll();
   });
 
