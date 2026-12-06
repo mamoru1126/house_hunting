@@ -99,6 +99,11 @@ main,
   letter-spacing: 0.04em;
 }
 
+.masthead h1 + #banner + .lede[hidden] + .legend,
+.masthead h1 + #banner:empty + .lede[hidden] + .legend {
+  margin-top: 14px;
+}
+
 .lede {
   margin: 6px 0 16px;
   font-size: 14px;

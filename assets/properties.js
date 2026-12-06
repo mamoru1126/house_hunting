@@ -75,14 +75,6 @@
     }).join('');
   }
 
-  function renderLede() {
-    var n = evaluated.length;
-    var clear = evaluated.filter(function (e) { return e.group === 'clear'; }).length;
-    var one = evaluated.filter(function (e) { return e.group === 'one'; }).length;
-    els.lede.textContent = 'HOME\'S の掲載を1件ずつ確認しました（' + H.dateText(data.checkedAt) + '時点）。いまの条件に合う間取り・候補駅の' + n +
-      '件のうち、条件を全部満たすのは' + clear + '件、あと1つの部屋が' + one + '件です。';
-  }
-
   function renderChips() {
     els.chips.innerHTML = H.candidateStations(cond).map(function (s) {
       var count = evaluated.filter(function (e) { return matchesStation(e, s); }).length;
@@ -302,7 +294,8 @@
         .map(function (p) { return H.evaluate(p, cond); });
       document.body.classList.add('intro');
       renderLegend();
-      renderLede();
+      els.lede.textContent = '';
+      els.lede.hidden = true;
       renderExcluded();
       renderAll();
       if (data.searchedWith) els.method.textContent = H.dateText(data.checkedAt) + '、LIFULL HOME\'S で' + data.searchedWith + 'しています。';
