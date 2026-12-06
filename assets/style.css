@@ -1574,3 +1574,10 @@ body.dialog-open {
   border-width: 1.5px;
   font-size: 10.5px;
 }
+
+.near-name .walk {
+  margin-left: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--shu);
+}
