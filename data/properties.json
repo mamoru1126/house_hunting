@@ -1,7 +1,7 @@
 {
   "checkedAt": "2026-12-06",
   "source": "LIFULL HOME'S",
-  "searchedWith": "8駅それぞれ駅徒歩10分以内・賃料17万円以下・2DK／2LDK／3DK／3LDKで検索し、3階以上・管理費込み17万円以下の部屋を確認",
+  "searchedWith": "8駅（12月6日）と関目（12月7日）をそれぞれ駅徒歩10分以内・賃料17万円以下・2DK／2LDK／3DK／3LDKで検索し、3階以上・管理費込み17万円以下の部屋を確認",
   "properties": [
     {
       "id": "purerise-kyobashi-6f",
@@ -505,6 +505,9 @@
     { "name": "サンファースト京橋 10階", "summary": "京橋 徒歩7分／月16.6万円／3LDK 66㎡／1997年築／いまは居住中", "url": "https://www.homes.co.jp/chintai/room/1841826dc4598a65039355f877954b0403952de9/" },
     { "name": "日宝ライフ十二軒町 6階", "summary": "谷町四丁目 徒歩10分（谷町六丁目 2分）／月14.7万円／2LDK 64.26㎡／1991年築", "url": "https://www.homes.co.jp/chintai/room/696f8fe618452cf648fd66b368dca945bf9761db/" },
     { "name": "ダイヤモンドパレス 4階", "summary": "谷町四丁目 徒歩4分／月16万円／2LDK 60㎡（LDK10帖・洋8・洋6）／1989年築", "url": "https://www.homes.co.jp/chintai/room/1ce6fe279fdd51710218741f30b6c60fa3324b31/" },
-    { "name": "ストークマンション内本町 12階", "summary": "堺筋本町 徒歩5分／月12.9万円／2LDK 49.95㎡／1982年築", "url": "https://www.homes.co.jp/chintai/room/d682b6bde6a63f8a8d10ffbf6c5ce10d560cd444/" }
+    { "name": "ストークマンション内本町 12階", "summary": "堺筋本町 徒歩5分／月12.9万円／2LDK 49.95㎡／1982年築", "url": "https://www.homes.co.jp/chintai/room/d682b6bde6a63f8a8d10ffbf6c5ce10d560cd444/" },
+    { "name": "コミュニティーコート関目 11階 1101号室", "summary": "関目 徒歩7分（京阪 野江 5分）／月14.9万円／3LDK 72㎡（LDK16.7帖・洋6.6・洋6・和6）／1991年築／ライフ関目店 93m", "url": "https://www.homes.co.jp/chintai/room/cdf03e98a928541e0764fda46ca35fcd7b608191/" },
+    { "name": "関目駅 徒歩3分のマンション 4階", "summary": "関目 徒歩3分／月11.4万円／3LDK 67㎡（LDK10帖・洋6・洋6・和6）／1989年築", "url": "https://www.homes.co.jp/chintai/room/f5068beec17cde0037dc62556fa8e9c3079583b9/" },
+    { "name": "関目駅 徒歩4分のマンション 3階", "summary": "関目 徒歩4分／月13.0万円／3LDK 65㎡（LDK10帖・洋6・和6・洋5）／1991年築", "url": "https://www.homes.co.jp/chintai/room/9ff697ced4a1219f87aaddcbd0b362d66faa0c11/" }
   ]
 }
