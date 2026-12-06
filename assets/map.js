@@ -110,19 +110,111 @@
 
   /* ---------- 地図 ---------- */
 
-  function pinIcon(cls, text) {
-    return window.L.divIcon({
-      className: 'pin-wrap',
-      html: '<span class="pin ' + cls + '">' + text + '</span>',
-      iconSize: [30, 30],
-      iconAnchor: [15, 15],
-      popupAnchor: [0, -16]
+  /* Google マップを読み込む（キーは mamoru1126.github.io/house_hunting/ でだけ使えるよう制限済み） */
+  var MAPS_KEY = 'AIzaSyBESZMYLv2SxrDbOtKz5w77tgRLmBOb0G8';
+
+  function loadGoogleMaps() {
+    return new Promise(function (resolve, reject) {
+      if (window.google && window.google.maps) { resolve(window.google.maps); return; }
+      window.__hhMapsReady = function () { resolve(window.google.maps); };
+      window.gm_authFailure = function () { reject(new Error('auth')); };
+      var s = document.createElement('script');
+      s.src = 'https://maps.googleapis.com/maps/api/js?key=' + MAPS_KEY +
+        '&callback=__hhMapsReady&language=ja&region=JP&loading=async';
+      s.async = true;
+      s.onerror = function () { reject(new Error('load')); };
+      document.head.appendChild(s);
     });
   }
 
-  function inkColor() {
-    return getComputedStyle(document.documentElement).getPropertyValue('--ink').trim() || '#1D2B4F';
+  /* はんこ風のピン（HTML をそのまま地図に置く） */
+  function makePinClass(gm) {
+    function Pin(pos, cls, text, title, z, onClick) {
+      this.pos = new gm.LatLng(pos[0], pos[1]);
+      this.cls = cls;
+      this.text = text;
+      this.title = title;
+      this.z = z;
+      this.onClick = onClick;
+    }
+    Pin.prototype = new gm.OverlayView();
+    Pin.prototype.onAdd = function () {
+      var el = document.createElement('button');
+      var self = this;
+      el.type = 'button';
+      el.className = 'pin gpin ' + this.cls;
+      el.textContent = this.text;
+      el.title = this.title;
+      el.setAttribute('aria-label', this.title);
+      el.style.zIndex = String(this.z);
+      el.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (self.onClick) self.onClick();
+      });
+      this.el = el;
+      this.getPanes().overlayMouseTarget.appendChild(el);
+    };
+    Pin.prototype.draw = function () {
+      var pt = this.getProjection().fromLatLngToDivPixel(this.pos);
+      if (pt) {
+        this.el.style.left = pt.x + 'px';
+        this.el.style.top = pt.y + 'px';
+      }
+    };
+    Pin.prototype.onRemove = function () {
+      if (this.el && this.el.parentNode) this.el.parentNode.removeChild(this.el);
+    };
+    return Pin;
   }
+
+  function GMap(gm, center) {
+    this.gm = gm;
+    this.map = new gm.Map(els.map, {
+      center: { lat: center[0], lng: center[1] },
+      zoom: 16,
+      mapTypeControl: false,
+      streetViewControl: false,
+      fullscreenControl: true,
+      clickableIcons: false,
+      gestureHandling: 'cooperative'
+    });
+    this.Pin = makePinClass(gm);
+    this.info = new gm.InfoWindow();
+    this.bounds = new gm.LatLngBounds();
+  }
+
+  GMap.prototype.pin = function (pos, cls, text, title, html, z) {
+    var self = this;
+    var pin = new this.Pin(pos, cls, text, title, z || 1, function () {
+      self.info.setContent(html);
+      self.info.setPosition({ lat: pos[0], lng: pos[1] });
+      self.info.open({ map: self.map });
+    });
+    pin.setMap(this.map);
+    this.bounds.extend({ lat: pos[0], lng: pos[1] });
+  };
+
+  GMap.prototype.circle = function (pos, radius) {
+    new this.gm.Circle({
+      map: this.map,
+      center: { lat: pos[0], lng: pos[1] },
+      radius: radius,
+      strokeColor: '#1D2B4F',
+      strokeOpacity: 0.6,
+      strokeWeight: 1,
+      fillColor: '#1D2B4F',
+      fillOpacity: 0.08,
+      clickable: false
+    });
+  };
+
+  GMap.prototype.fit = function () {
+    var map = this.map;
+    map.fitBounds(this.bounds, 48);
+    this.gm.event.addListenerOnce(map, 'idle', function () {
+      if (map.getZoom() > 17) map.setZoom(17);
+    });
+  };
 
   function showError(msg) {
     els.lede.textContent = msg;
@@ -189,31 +281,28 @@
         '<a class="btn" href="' + esc(p.url) + '" target="_blank" rel="noopener">掲載ページを見る</a>';
       els.note.textContent = '距離は地図上の直線距離です。実際に歩く距離はもう少し長くなります。';
 
-      /* 地図 */
-      var map = null;
-      var bounds = null;
-      if (window.L) {
-        map = window.L.map('map', { scrollWheelZoom: false });
-        window.L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {
-          maxZoom: 18,
-          attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a>'
-        }).addTo(map);
-        window.L.circle(home, { radius: AREA_RADIUS, color: inkColor(), weight: 1, opacity: 0.6, fillOpacity: 0.08 }).addTo(map);
-        window.L.marker(home, { icon: pinIcon('home', '家'), title: p.name, zIndexOffset: 1000 }).addTo(map)
-          .bindPopup('<strong>' + esc(p.name) + '</strong><br>' + esc(geo.area) + 'のあたり');
-        stations.forEach(function (s) {
-          window.L.marker(s.pt, { icon: pinIcon('station', '駅'), title: s.name + '駅' }).addTo(map)
-            .bindPopup('<strong>' + esc(s.name) + '駅</strong><br>直線で' + meters(s.d));
+      /* 地図（Google マップ） */
+      var mapReady = loadGoogleMaps()
+        .then(function (gm) {
+          var g = new GMap(gm, home);
+          g.circle(home, AREA_RADIUS);
+          g.pin(home, 'home', '家', p.name, '<strong>' + esc(p.name) + '</strong><br>' + esc(geo.area) + 'のあたり', 30);
+          stations.forEach(function (s) {
+            g.pin(s.pt, 'station', '駅', s.name + '駅', '<strong>' + esc(s.name) + '駅</strong><br>直線で' + meters(s.d), 20);
+          });
+          g.fit();
+          return g;
+        })
+        .catch(function () {
+          els.map.innerHTML = '<p class="map-fallback">地図を読み込めませんでした。下のリストと Googleマップのリンクを使ってください。</p>';
+          return null;
         });
-        bounds = window.L.latLngBounds([home].concat(stations.map(function (s) { return s.pt; })));
-        map.fitBounds(bounds, { padding: [36, 36], maxZoom: 17 });
-      } else {
-        els.map.innerHTML = '<p class="map-fallback">地図を読み込めませんでした。下のリストと Googleマップのリンクを使ってください。</p>';
-      }
 
       /* スーパー */
-      fetchSupermarkets(home)
-        .then(function (items) {
+      Promise.all([fetchSupermarkets(home), mapReady])
+        .then(function (res) {
+          var items = res[0];
+          var g = res[1];
           items.forEach(function (s) {
             s.d = dist(home, [s.lat, s.lng]);
             s.listed = matchesListed(s.name, listedNames);
@@ -230,13 +319,12 @@
               '<p class="near-meta">物件のあたりから直線で' + meters(s.d) + '（徒歩約' + H.walkFromMeters(s.d) + '分）</p>' +
               '<a class="linkish" href="' + dirUrl(origin, [s.lat, s.lng]) + '" target="_blank" rel="noopener">Googleマップで道順を見る</a></li>';
           }).join('');
-          if (map) {
+          if (g) {
             top.forEach(function (s) {
-              window.L.marker([s.lat, s.lng], { icon: pinIcon('market' + (s.listed ? ' listed' : ''), '買'), title: s.name }).addTo(map)
-                .bindPopup('<strong>' + esc(s.name) + '</strong><br>直線で' + meters(s.d));
+              g.pin([s.lat, s.lng], 'market' + (s.listed ? ' listed' : ''), '買', s.name,
+                '<strong>' + esc(s.name) + '</strong><br>直線で' + meters(s.d), s.listed ? 15 : 10);
             });
-            bounds.extend([top[0].lat, top[0].lng]);
-            map.fitBounds(bounds, { padding: [36, 36], maxZoom: 17 });
+            g.fit();
           }
         })
         .catch(function () {

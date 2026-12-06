@@ -1557,14 +1557,16 @@ body.dialog-open {
   color: var(--ink-2);
 }
 
-.leaflet-container {
-  font: 400 13px/1.5 var(--gothic);
+.gpin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  cursor: pointer;
 }
 
-@media (prefers-color-scheme: dark) {
-  .leaflet-tile-pane {
-    filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9);
-  }
+.gm-style .gm-style-iw {
+  font: 400 13px/1.5 var(--gothic);
+  color: #1D2B4F;
 }
 
 .map-legend .pin.station,
