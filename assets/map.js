@@ -208,27 +208,62 @@
 
   /* ---------- スーパーを探す ---------- */
 
-  /* Google の店舗データ（Places API (New)） */
+  /* Google の店舗データ（Places API (New)）
+     Google の分類で「スーパー」になっていないお店（食料品店扱いなど）も多いので、
+     分類での検索と「スーパー」の文字検索を両方かけて、まとめてから絞り込む。 */
+  var NOT_SUPER_TYPES = ['convenience_store', 'drugstore', 'pharmacy', 'liquor_store', 'gas_station', 'restaurant', 'cafe', 'bakery'];
+  var NOT_SUPER_NAMES = /セブン-?イレブン|ファミリーマート|ローソン|ミニストップ|デイリーヤマザキ|ポプラ|セイコーマート|NewDays|ニューデイズ|ドラッグ|薬局|ダイソー|酒/;
+
+  function boundsAround(home, r) {
+    var dLat = r / 111320;
+    var dLng = r / (111320 * Math.cos(home[0] * Math.PI / 180));
+    return { south: home[0] - dLat, north: home[0] + dLat, west: home[1] - dLng, east: home[1] + dLng };
+  }
+
   function supermarketsFromGoogle(gm, home) {
-    return gm.importLibrary('places')
-      .then(function (lib) {
-        return lib.Place.searchNearby({
-          fields: ['displayName', 'location'],
-          locationRestriction: { center: { lat: home[0], lng: home[1] }, radius: SEARCH_RADIUS },
-          includedTypes: ['supermarket'],
-          maxResultCount: 10,
-          rankPreference: lib.SearchNearbyRankPreference.DISTANCE,
-          language: 'ja',
-          region: 'jp'
+    var FIELDS = ['id', 'displayName', 'location', 'primaryType', 'types'];
+    return gm.importLibrary('places').then(function (lib) {
+      var byType = lib.Place.searchNearby({
+        fields: FIELDS,
+        locationRestriction: { center: { lat: home[0], lng: home[1] }, radius: SEARCH_RADIUS },
+        includedTypes: ['supermarket', 'grocery_store'],
+        maxResultCount: 20,
+        rankPreference: lib.SearchNearbyRankPreference.DISTANCE,
+        language: 'ja',
+        region: 'jp'
+      }).catch(function (err) { diag('Google のスーパー検索（分類）', err); return { places: [] }; });
+
+      var byText = lib.Place.searchByText({
+        textQuery: 'スーパー',
+        fields: FIELDS,
+        locationRestriction: boundsAround(home, SEARCH_RADIUS),
+        maxResultCount: 20,
+        language: 'ja',
+        region: 'jp'
+      }).catch(function (err) { diag('Google のスーパー検索（文字）', err); return { places: [] }; });
+
+      return Promise.all([byType, byText]);
+    }).then(function (results) {
+      var seen = {};
+      var list = [];
+      results.forEach(function (res) {
+        (res.places || []).forEach(function (pl) {
+          var key = pl.id || (pl.displayName + pl.location.lat());
+          if (seen[key]) return;
+          seen[key] = true;
+          var name = pl.displayName || 'スーパー';
+          var types = pl.types || [];
+          var isSuper = pl.primaryType === 'supermarket' || types.indexOf('supermarket') !== -1;
+          if (!isSuper && NOT_SUPER_TYPES.indexOf(pl.primaryType) !== -1) return;
+          if (NOT_SUPER_NAMES.test(name)) return;
+          var item = { name: name, lat: pl.location.lat(), lng: pl.location.lng() };
+          if (dist(home, [item.lat, item.lng]) > SEARCH_RADIUS) return;
+          list.push(item);
         });
-      })
-      .then(function (res) {
-        var list = (res.places || []).map(function (pl) {
-          return { name: pl.displayName || 'スーパー', lat: pl.location.lat(), lng: pl.location.lng() };
-        });
-        if (!list.length) throw new Error('empty');
-        return { items: list, source: 'google' };
       });
+      if (!list.length) throw new Error('empty');
+      return { items: list, source: 'google' };
+    });
   }
 
   /* OpenStreetMap（Google で取れないときの予備） */
