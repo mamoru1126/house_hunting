@@ -442,6 +442,42 @@ main:focus {
   gap: 8px;
 }
 
+/* 掲載元：HOME'S はオレンジ、SUUMO は緑の枠 */
+.src {
+  display: inline-block;
+  margin: 0 0 5px;
+  padding: 1px 8px;
+  border: 2px solid var(--rule);
+  border-radius: 4px;
+  font: 700 12px/1.5 var(--gothic);
+  letter-spacing: 0.02em;
+  color: var(--ink-2);
+  vertical-align: middle;
+}
+
+.src-homes {
+  border-color: #F08300;
+  background: #FFF4E8;
+  color: #A84E00;
+}
+
+.src-suumo {
+  border-color: #2FAA55;
+  background: #EDF8F0;
+  color: #17783A;
+}
+
+@media (prefers-color-scheme: dark) {
+  .src-homes { background: #3A2A1C; color: #FFB46B; }
+  .src-suumo { background: #1C3326; color: #82DC9E; }
+}
+
+.excluded .src {
+  margin: 0;
+  padding: 0 6px;
+  font-size: 11px;
+}
+
 .bldg {
   margin: 0;
   font: 700 19px/1.45 var(--heading);

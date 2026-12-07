@@ -208,6 +208,20 @@
       (b.includesFee === false ? '（予算は賃料だけで判定）' : '') + over + '</span></p>';
   }
 
+  /* 掲載元（URL で見分ける） */
+  function sourceOf(url) {
+    if (/suumo\.jp/.test(url || '')) return { key: 'suumo', label: 'SUUMO' };
+    if (/homes\.co\.jp/.test(url || '')) return { key: 'homes', label: 'LIFULL HOME\'S' };
+    return { key: '', label: data.source || '' };
+  }
+
+  function sourceBadge(url, short) {
+    var s = sourceOf(url);
+    if (!s.label) return '';
+    var label = short && s.key === 'homes' ? 'HOME\'S' : s.label;
+    return '<span class="src' + (s.key ? ' src-' + s.key : '') + '">' + esc(label) + '</span>';
+  }
+
   function cardHtml(e, index) {
     var p = e.p;
     var fav = state.favs.has(p.id);
@@ -216,11 +230,12 @@
       notes.unshift('浴室乾燥機は同じ建物の別の部屋の掲載で確認');
     }
     var extra = (p.links || []).map(function (l) {
-      return '<a href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.label) + '（HOME\'S）</a>';
+      return '<a href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.label) + '（' + esc(sourceOf(l.url).key === 'suumo' ? 'SUUMO' : 'HOME\'S') + '）</a>';
     }).join('');
 
     return '<article class="sheet g-' + e.group + '" id="p-' + esc(p.id) + '" style="--d:' + Math.min(index, 4) * 140 + 'ms">' +
       '<div class="sheet-head"><div>' +
+        sourceBadge(p.url) +
         '<h3 class="bldg">' + esc(p.name) + (p.nameNote ? '<small>' + esc(p.nameNote) + '</small>' : '') + '</h3>' +
         '<p class="meta"><span>' + esc(p.unit) + '／' + p.floors + '階建</span><span>' + esc(p.layout) + ' ' + p.area + '㎡</span>' +
         '<span>築' + H.ageYears(p.built, data.checkedAt) + '年</span></p>' +
@@ -238,7 +253,7 @@
         '<a class="btn" href="map.html?id=' + encodeURIComponent(p.id) + '">地図で見る</a>' +
       '</div>' +
       (extra ? '<p class="extra-links">' + extra + '</p>' : '') +
-      '<p class="checked">掲載元 ' + esc(/suumo\.jp/.test(p.url || '') ? 'SUUMO' : /homes\.co\.jp/.test(p.url || '') ? 'LIFULL HOME\'S' : data.source) + '／掲載の更新日 ' + H.dateText(p.listingUpdated) + '</p>' +
+      '<p class="checked">' + esc(sourceOf(p.url).label) + ' の掲載の更新日 ' + H.dateText(p.listingUpdated) + '</p>' +
       '</article>';
   }
 
@@ -273,7 +288,7 @@
 
   function renderExcluded() {
     els.excluded.innerHTML = (data.excluded || []).map(function (x) {
-      return '<li><a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.name) + '</a><br>' + esc(x.summary) + '</li>';
+      return '<li>' + sourceBadge(x.url, true) + ' <a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.name) + '</a><br>' + esc((x.summary || '').replace(/／(SUUMO|LIFULL HOME'S)$/, '')) + '</li>';
     }).join('');
   }
 
