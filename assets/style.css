@@ -472,6 +472,163 @@ main:focus {
   .src-suumo { background: #1C3326; color: #82DC9E; }
 }
 
+.ed-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 12px;
+  margin-top: 8px;
+}
+
+.ed-grid .wide,
+.ed .field.wide {
+  grid-column: 1 / -1;
+}
+
+.ed input[type="text"],
+.ed input[type="number"],
+.ed input[type="month"],
+.ed input[type="password"],
+.ed select,
+.ed textarea {
+  width: 100%;
+  min-height: 44px;
+  font: 400 16px/1.5 var(--gothic);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin: 0;
+  text-align: left;
+}
+
+.ed textarea {
+  resize: vertical;
+}
+
+.ed .fine {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  line-height: 1.6;
+}
+
+.seg {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.seg label {
+  position: relative;
+}
+
+.seg input {
+  position: absolute;
+  opacity: 0;
+}
+
+.seg span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.seg input:checked + span {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+  font-weight: 700;
+}
+
+.seg input:focus-visible + span {
+  outline: 2px solid var(--shu);
+  outline-offset: 2px;
+}
+
+.ed .cond-form input[type="number"] {
+  width: 100%;
+  margin: 0;
+  text-align: left;
+}
+
+.ed fieldset.field {
+  margin-top: 12px;
+  min-width: 0;
+}
+
+.ed .seg {
+  justify-content: flex-start;
+}
+
+.ed-actions {
+  display: grid;
+  gap: 8px;
+  margin: 18px 0 40px;
+}
+
+.src-manual {
+  border-color: var(--ink-2);
+  background: var(--ai-tint);
+  color: var(--ink);
+}
+
+.status {
+  display: inline-block;
+  margin: 0 0 5px;
+  padding: 1px 8px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 700 12px/1.5 var(--gothic);
+  vertical-align: middle;
+  border: 2px solid var(--ink);
+}
+
+.status.off {
+  background: transparent;
+  color: var(--ink-2);
+  border-color: var(--rule);
+}
+
+.memo {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  background: var(--yamabuki-tint);
+  border-radius: 4px;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.memo span {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--yamabuki);
+}
+
+.checked {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.edit-link {
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-underline-offset: 3px;
+  padding: 6px 0;
+}
+
 .excluded .src {
   margin: 0;
   padding: 0 6px;
@@ -1009,6 +1166,14 @@ button.btn.primary {
   border: 3px solid var(--ink);
   box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 4.5px var(--ink);
   transform: rotate(4deg);
+}
+
+.door-seal.edit {
+  color: var(--yamabuki);
+  border: 3px solid var(--yamabuki);
+  box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 4.5px var(--yamabuki);
+  background: var(--yamabuki-tint);
+  transform: rotate(-3deg);
 }
 
 .door-body {

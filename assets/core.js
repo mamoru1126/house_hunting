@@ -6,14 +6,16 @@
     owner: 'mamoru1126',
     name: 'house_hunting',
     branch: 'master',
-    conditionsPath: 'data/conditions.json'
+    conditionsPath: 'data/conditions.json',
+    manualPath: 'data/manual.json'
   };
 
   var KEYS = {
     favs: 'house-hunting:favorites',
     local: 'house-hunting:conditions-local',
     pending: 'house-hunting:conditions-pending',
-    token: 'house-hunting:github-token'
+    token: 'house-hunting:github-token',
+    manualPending: 'house-hunting:manual-pending'
   };
 
   /* 物件データで自動判定できる項目 */
@@ -185,7 +187,8 @@
 
   function propertyVisible(p, cond) {
     var layouts = cond.layouts || [];
-    if (layouts.length && layouts.indexOf(p.layout) === -1) return false;
+    if (layouts.length && layouts.indexOf(p.layout) === -1 &&
+        layouts.indexOf(String(p.layout || '').replace(/^(\d+)S/, '$1')) === -1) return false;
     var st = candidateStations(cond);
     if (st.length && !(p.near || []).some(function (n) { return st.indexOf(n.station) !== -1; })) return false;
     return true;
@@ -353,6 +356,127 @@
     return /homes\.co\.jp/.test(p.url || '');
   }
 
+  /* ---------- 手入力（data/manual.json） ---------- */
+
+  var STATUSES = ['問い合わせ予定', '問い合わせ済み', '内見予定', '内見済み', '申し込み', '見送り'];
+
+  /* 保存した直後（GitHub Pages に出るまでの1〜2分）は、この端末で保存した内容を使う */
+  function loadManual() {
+    var pending = readStore(KEYS.manualPending);
+    return fetchJSON(REPO.manualPath + '?t=' + Date.now())
+      .catch(function () { return { overrides: {}, added: [] }; })
+      .then(function (remote) {
+        if (pending && pending.data && Date.now() - pending.at < 10 * 60 * 1000) return pending.data;
+        if (pending) removeStore(KEYS.manualPending);
+        return remote;
+      });
+  }
+
+  /* 「LDK12 洋6 洋5.5」→ [{name, jo}] */
+  function parseRoomsText(text) {
+    var out = [];
+    String(text || '').normalize('NFKC').replace(/[、,・／/]/g, ' ').split(/\s+/).forEach(function (t) {
+      var m = t.match(/^(SLDK|LDK|SDK|DK|LD|K|洋|和|S|納戸)(\d+(?:\.\d+)?)/);
+      if (m) out.push({ name: m[1] === '納戸' ? 'S' : m[1], jo: parseFloat(m[2]) });
+    });
+    return out;
+  }
+
+  function roomsText(rooms) {
+    return (rooms || []).map(function (r) { return r.name + r.jo; }).join(' ');
+  }
+
+  /* 手入力の内容を物件データに重ねる。掲載にない物件（added）も足す */
+  function applyManual(data, manual) {
+    manual = manual || {};
+    var ov = manual.overrides || {};
+    var added = (manual.added || []).map(function (p) {
+      var q = clone(p);
+      q._manual = true;
+      return q;
+    });
+    data.properties = added.concat(data.properties || []);
+    data.properties.forEach(function (p) {
+      var o = ov[p.id];
+      if (!o) return;
+      p._override = o;
+      if (o.bathDryer === 'ok' || o.bathDryer === 'none') p.bathDryer = o.bathDryer;
+      if (o.rooms && o.rooms.length) p.rooms = o.rooms;
+      if (o.burners != null && o.burners !== '') {
+        p.kitchen = { burners: Number(o.burners), text: (p.kitchen && p.kitchen.text) || '' };
+      }
+      if (o.supermarkets && o.supermarkets.length) {
+        p.supermarkets = o.supermarkets;
+        delete p.supermarketNote;
+      }
+      if (o.status) p.status = o.status;
+      if (o.memo) p.memo = o.memo;
+    });
+    return data;
+  }
+
+  /* GitHub のファイルを書き換える（トークンは Contents の Read and write） */
+  function b64(str) {
+    var bytes = new TextEncoder().encode(str);
+    var bin = '';
+    for (var i = 0; i < bytes.length; i += 0x8000) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(bin);
+  }
+
+  function ghFetch(path, token, method, body) {
+    var headers = {
+      Accept: 'application/vnd.github+json',
+      Authorization: 'Bearer ' + token,
+      'X-GitHub-Api-Version': '2022-11-28'
+    };
+    if (body) headers['Content-Type'] = 'application/json';
+    return fetch('https://api.github.com' + path, {
+      method: method || 'GET', headers: headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store'
+    });
+  }
+
+  function ghError(status) {
+    var e = new Error('GitHub ' + status);
+    e.status = status;
+    return e;
+  }
+
+  /* 最新の中身を読んで change(中身) で直し、保存する（ほかの端末の保存を消さないように） */
+  function updateGitHubJSON(filePath, token, change, message) {
+    var path = '/repos/' + REPO.owner + '/' + REPO.name + '/contents/' + filePath;
+    return ghFetch(path + '?ref=' + encodeURIComponent(REPO.branch), token)
+      .then(function (res) {
+        if (res.status === 404) return { sha: null, json: null };
+        if (!res.ok) throw ghError(res.status);
+        return res.json().then(function (j) {
+          var text = new TextDecoder().decode(Uint8Array.from(atob(String(j.content || '').replace(/\n/g, '')), function (c) { return c.charCodeAt(0); }));
+          return { sha: j.sha, json: text ? JSON.parse(text) : null };
+        });
+      })
+      .then(function (cur) {
+        var next = change(cur.json);
+        var body = { message: message, content: b64(JSON.stringify(next, null, 1) + '\n'), branch: REPO.branch };
+        if (cur.sha) body.sha = cur.sha;
+        return ghFetch(path, token, 'PUT', body).then(function (res) {
+          if (!res.ok) throw ghError(res.status);
+          return next;
+        });
+      });
+  }
+
+  function ghMessage(err) {
+    switch (err && err.status) {
+      case 401: return 'トークンが正しくないか、期限が切れています。新しいトークンを貼ってください。';
+      case 403: return 'このトークンには書き込みの権限がありません。Contents を「Read and write」にしてください。';
+      case 404: return 'このトークンでは house_hunting にアクセスできません。Repository access を確認してください。';
+      case 409:
+      case 422: return 'ほかの端末と同時に保存されたようです。もう一度保存してください。';
+      default: return '通信できませんでした。電波のよいところで、もう一度試してください。';
+    }
+  }
+
   /* 同じ部屋が2件以上あれば1件にする。HOME'S の掲載を優先し、次に先に載っていた方 */
   function dedupeProperties(list) {
     var out = [];
@@ -360,7 +484,7 @@
       var r = roomOfProperty(p);
       for (var i = 0; i < out.length; i++) {
         if (sameRoom(r, roomOfProperty(out[i]))) {
-          if (isHomes(p) && !isHomes(out[i])) out[i] = p;
+          if (!out[i]._manual && (p._manual || (isHomes(p) && !isHomes(out[i])))) out[i] = p;
           return;
         }
       }
@@ -428,6 +552,13 @@
     propertyVisible: propertyVisible,
     evaluate: evaluate,
     dedupeProperties: dedupeProperties,
+    STATUSES: STATUSES,
+    loadManual: loadManual,
+    applyManual: applyManual,
+    parseRoomsText: parseRoomsText,
+    roomsText: roomsText,
+    updateGitHubJSON: updateGitHubJSON,
+    ghMessage: ghMessage,
     dedupeExcluded: dedupeExcluded,
     conditionBanner: conditionBanner
   };

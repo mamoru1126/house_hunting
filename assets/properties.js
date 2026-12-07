@@ -227,6 +227,8 @@
     var p = e.p;
     var fav = state.favs.has(p.id);
     var notes = (p.notes || []).slice();
+    if (p._override) notes.unshift('手入力で直した情報あり');
+    var memo = p.memo ? '<p class="memo"><span>メモ</span>' + esc(p.memo).replace(/\n/g, '<br>') + '</p>' : '';
     if (p.bathDryer === 'building' && !notes.some(function (n) { return n.indexOf('浴室乾燥') !== -1; })) {
       notes.unshift('浴室乾燥機は同じ建物の別の部屋の掲載で確認');
     }
@@ -236,7 +238,8 @@
 
     return '<article class="sheet g-' + e.group + '" id="p-' + esc(p.id) + '" style="--d:' + Math.min(index, 4) * 140 + 'ms">' +
       '<div class="sheet-head"><div>' +
-        sourceBadge(p.url) +
+        (p._manual ? '<span class="src src-manual">手入力</span>' : sourceBadge(p.url)) +
+        (p.status ? ' <span class="status' + (p.status === '見送り' ? ' off' : '') + '">' + esc(p.status) + '</span>' : '') +
         '<h3 class="bldg">' + esc(p.name) + (p.nameNote ? '<small>' + esc(p.nameNote) + '</small>' : '') + '</h3>' +
         '<p class="meta"><span>' + esc(p.unit) + '／' + p.floors + '階建</span><span>' + esc(p.layout) + ' ' + p.area + '㎡</span>' +
         '<span>築' + H.ageYears(p.built, data.checkedAt) + '年</span></p>' +
@@ -248,13 +251,15 @@
       stampsHtml(e) +
       planHtml(p) +
       (notes.length ? '<ul class="notes">' + notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>' : '') +
+      memo +
       factsHtml(e) +
       '<div class="actions">' +
-        '<a class="btn primary" href="' + esc(p.url) + '" target="_blank" rel="noopener">間取り図と写真を見る</a>' +
+        (p.url ? '<a class="btn primary" href="' + esc(p.url) + '" target="_blank" rel="noopener">間取り図と写真を見る</a>' : '') +
         '<a class="btn" href="map.html?id=' + encodeURIComponent(p.id) + '">地図で見る</a>' +
       '</div>' +
       (extra ? '<p class="extra-links">' + extra + '</p>' : '') +
-      '<p class="checked">' + esc(sourceOf(p.url).label) + ' の掲載の更新日 ' + H.dateText(p.listingUpdated) + '</p>' +
+      '<p class="checked"><span>' + (p._manual ? '手入力の物件' : esc(sourceOf(p.url).label) + ' の掲載の更新日 ' + H.dateText(p.listingUpdated)) + '</span>' +
+        '<a class="edit-link" href="edit.html?id=' + encodeURIComponent(p.id) + '">情報を直す・メモ</a></p>' +
       '</article>';
   }
 
@@ -349,9 +354,9 @@
 
   /* ---------- 読み込み ---------- */
 
-  Promise.all([H.fetchJSON('data/properties.json'), H.loadConditions()])
+  Promise.all([H.fetchJSON('data/properties.json'), H.loadConditions(), H.loadManual()])
     .then(function (res) {
-      data = res[0];
+      data = H.applyManual(res[0], res[2]);
       data.properties = H.dedupeProperties(data.properties);
       data.excluded = H.dedupeExcluded(data.excluded, data.properties);
       cond = res[1].data;

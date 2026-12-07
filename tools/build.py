@@ -36,6 +36,7 @@ COND = os.path.join(DATA, "conditions.json")
 STATUS = os.path.join(DATA, "status.json")
 SUPER_CACHE = os.path.join(RAW, "osm_supermarkets.json")
 EXTRA_STORES = os.path.join(DATA, "extra_stores.json")
+MANUAL = os.path.join(DATA, "manual.json")
 EXTRA_RANGE = 1000   # この距離（道のりの目安）までの例外の買い物先を足す
 
 SOURCES = (("homes", "LIFULL HOME'S"), ("suumo", "SUUMO"))
@@ -268,6 +269,24 @@ def main():
             time.sleep(0.5)
         else:
             no_coords.append(p)
+    # 手入力の物件（data/manual.json の added）にも座標を付ける（一覧には core.js が重ねて出す）
+    for p in (load(MANUAL, {}) or {}).get("added") or []:
+        if not p.get("id") or not p.get("address"):
+            continue
+        if p["id"] in old_places:
+            new_places[p["id"]] = old_places[p["id"]]
+            continue
+        hit = by_area.get(C.addr_key(p["address"]))
+        if hit:
+            new_places[p["id"]] = {"lat": hit["lat"], "lng": hit["lng"], "area": hit["area"]}
+            continue
+        if not offline:
+            loc, err = geocode(p["address"])
+            if loc:
+                new_places[p["id"]] = loc
+                by_area[C.addr_key(p["address"])] = loc
+                continue
+        no_coords.append(p)
     super_cache = load(SUPER_CACHE, {})
     supers_added = 0
     if True:

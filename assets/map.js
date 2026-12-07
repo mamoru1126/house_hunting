@@ -361,9 +361,9 @@
     els.map.hidden = true;
   }
 
-  Promise.all([H.fetchJSON('data/properties.json'), H.fetchJSON('data/places.json')])
+  Promise.all([H.fetchJSON('data/properties.json'), H.fetchJSON('data/places.json'), H.loadManual()])
     .then(function (res) {
-      var data = res[0];
+      var data = H.applyManual(res[0], res[2]);
       var places = res[1];
       var p = (data.properties || []).filter(function (x) { return x.id === id; })[0];
       if (!p) {
@@ -376,7 +376,7 @@
 
       var geo = (places.properties || {})[id];
       if (!geo) {
-        showError('この物件の位置はまだ登録されていません。');
+        showError(p._manual ? '手入力の物件の位置は、次の朝の自動更新で住所から登録されます。' : 'この物件の位置はまだ登録されていません。');
         return;
       }
       var home = [geo.lat, geo.lng];
