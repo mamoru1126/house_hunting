@@ -1,0 +1,5 @@
+# SUUMO検索プログラムが手元に作るファイル（トークンを含むので絶対にコミットしない）
+tools/suumo/suumo_config.json
+tools/suumo/suumo_cache.json
+tools/suumo/suumo_result.txt
+__pycache__/

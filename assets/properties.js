@@ -336,6 +336,8 @@
   Promise.all([H.fetchJSON('data/properties.json'), H.loadConditions()])
     .then(function (res) {
       data = res[0];
+      data.properties = H.dedupeProperties(data.properties);
+      data.excluded = H.dedupeExcluded(data.excluded, data.properties);
       cond = res[1].data;
       els.banner.innerHTML = H.conditionBanner(res[1].source);
       evaluated = data.properties

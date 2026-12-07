@@ -272,6 +272,102 @@
     return { p: p, keys: keys, checks: checks, counts: counts, misses: misses, group: group, total: total(p, cond), walk: minWalk(p, cond) };
   }
 
+  /* ---------- 同じ部屋の重複をまとめる（HOME'S と SUUMO の両方に載っている部屋など） ---------- */
+
+  var KANJI_NUM = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9, '十': 10 };
+
+  function nfkc(s) {
+    s = String(s == null ? '' : s);
+    return s.normalize ? s.normalize('NFKC') : s;
+  }
+
+  function kanjiToInt(s) {
+    if (s === '十') return 10;
+    if (s.charAt(0) === '十') return 10 + (KANJI_NUM[s.slice(1)] || 0);
+    if (s.indexOf('十') > 0) {
+      var ab = s.split('十');
+      return (KANJI_NUM[ab[0]] || 0) * 10 + (KANJI_NUM[ab[1]] || 0);
+    }
+    return KANJI_NUM[s] || 0;
+  }
+
+  function addrKey(address) {
+    var s = nfkc(address).replace(/\s/g, '');
+    s = s.replace(/^(大阪府|東京都|京都府|北海道|.{2,3}県)/, '');
+    s = s.replace(/^[^\d区]*?市(?=[^\d]*?区)/, '');
+    s = s.replace(/([一二三四五六七八九十]+)丁目/g, function (m, k) { return kanjiToInt(k) + '丁目'; });
+    var m = s.match(/^(.*?\D)(\d+)/);
+    return m ? m[1].replace('丁目', '') + m[2] : s.replace('丁目', '');
+  }
+
+  function isGenericName(name) {
+    return /(駅.*(階建|徒歩|歩\d|分))|(^(賃貸)?(マンション|アパート)$)/.test(nfkc(name));
+  }
+
+  function nameKey(name) {
+    return nfkc(name)
+      .replace(/^(賃貸)?(マンション|アパート)\s*/, '')
+      .replace(/\s*\d+階.*$/, '')
+      .replace(/[\s・･\-ー－―‐]/g, '')
+      .toLowerCase();
+  }
+
+  function sameRoom(a, b) {
+    if (a.floor == null || a.floor !== b.floor) return false;
+    if (a.area == null || b.area == null || Math.abs(a.area - b.area) > (a.tol || b.tol || 0.6)) return false;
+    if (a.addr && b.addr && a.addr === b.addr) return true;
+    if (!a.generic && !b.generic && a.name && b.name && (a.name.indexOf(b.name) !== -1 || b.name.indexOf(a.name) !== -1)) return true;
+    return false;
+  }
+
+  function roomOfProperty(p) {
+    return { floor: p.floor, area: p.area, addr: addrKey(p.address), name: nameKey(p.name), generic: isGenericName(p.name) };
+  }
+
+  function roomOfExcluded(x) {
+    var name = nfkc(x.name);
+    var summary = nfkc(x.summary);
+    var f = name.match(/(\d+)階/);
+    var a = summary.match(/([\d.]+)\s*(㎡|m)/);
+    return { floor: f ? Number(f[1]) : null, area: a ? Number(a[1]) : null, addr: '', name: nameKey(name), generic: isGenericName(name), tol: 1.0 };
+  }
+
+  function isHomes(p) {
+    return /homes\.co\.jp/.test(p.url || '');
+  }
+
+  /* 同じ部屋が2件以上あれば1件にする。HOME'S の掲載を優先し、次に先に載っていた方 */
+  function dedupeProperties(list) {
+    var out = [];
+    (list || []).forEach(function (p) {
+      var r = roomOfProperty(p);
+      for (var i = 0; i < out.length; i++) {
+        if (sameRoom(r, roomOfProperty(out[i]))) {
+          if (isHomes(p) && !isHomes(out[i])) out[i] = p;
+          return;
+        }
+      }
+      out.push(p);
+    });
+    return out;
+  }
+
+  /* 外した物件のうち、一覧に出ている部屋や、同じ部屋の2件目を除く */
+  function dedupeExcluded(excluded, props) {
+    var shownRooms = (props || []).map(roomOfProperty);
+    var out = [];
+    var urls = {};
+    (excluded || []).forEach(function (x) {
+      if (x.url && urls[x.url]) return;
+      var r = roomOfExcluded(x);
+      if (shownRooms.some(function (s) { return sameRoom(r, s); })) return;
+      if (out.some(function (o) { return sameRoom(r, roomOfExcluded(o)) || (o.name === x.name && o.summary === x.summary); })) return;
+      if (x.url) urls[x.url] = true;
+      out.push(x);
+    });
+    return out;
+  }
+
   /* 「この端末だけの条件」「反映待ち」を知らせる帯 */
   function conditionBanner(source, opts) {
     opts = opts || {};
@@ -314,6 +410,8 @@
     candidateStations: candidateStations,
     propertyVisible: propertyVisible,
     evaluate: evaluate,
+    dedupeProperties: dedupeProperties,
+    dedupeExcluded: dedupeExcluded,
     conditionBanner: conditionBanner
   };
 })(window);
