@@ -1469,7 +1469,13 @@ body.dialog-open {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font: 700 13px/1 var(--gothic);
+  /* 文字幅が詰まるフォントだと「駅」が中心からずれるので、漢字が全角幅のフォントで描く */
+  font: 700 13px/1 "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Meiryo", "Noto Sans JP", sans-serif;
+  letter-spacing: 0;
+  text-indent: 0;
+  text-align: center;
+  padding: 0;
+  box-sizing: border-box;
   box-shadow: 0 1px 3px rgba(19, 27, 48, 0.35);
 }
 
