@@ -18,7 +18,7 @@ mkdir -p "$UNIT_DIR"
 
 cat > "$UNIT_DIR/house-hunting.service" <<EOF
 [Unit]
-Description=部屋さがしサイトの物件データ更新（HOME'S・SUUMO → GitHub Pages）
+Description=部屋さがしサイトの物件データ更新（SUUMO → GitHub Pages）
 
 [Service]
 Type=oneshot

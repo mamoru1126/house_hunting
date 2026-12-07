@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# 毎日の自動更新：HOME'S と SUUMO から集める → サイトのデータを作る → 変わっていれば GitHub に push
+# 毎日の自動更新：SUUMO から集める → サイトのデータを作る → 変わっていれば GitHub に push
+#（HOME'S はアクセスを断られるので動かさない。data/raw/homes.json は前回のまま使われる）
 #
 #   bash tools/run.sh
 #
@@ -13,11 +14,8 @@ export PYTHONIOENCODING=utf-8
 export PYTHONUNBUFFERED=1
 export HH_QUIET_HINT=1
 
-# Playwright を入れた .venv があればそれを使う（HOME'S をブラウザで読むため）
+# ホストの python3 を使う
 PY=python3
-if [ -x .venv/bin/python ]; then
-  PY=.venv/bin/python
-fi
 
 log() {
   echo "[$(date '+%F %T')] $*"
@@ -53,12 +51,6 @@ log "開始"
 if ! sync_repo; then
   log "GitHub の最新を取り込めへんかったので中止"
   exit 1
-fi
-
-if "$PY" tools/homes.py; then
-  log "HOME'S：完了"
-else
-  log "HOME'S：失敗（前回のデータのまま）"
 fi
 
 if "$PY" tools/suumo/suumo.py; then

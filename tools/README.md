@@ -1,6 +1,6 @@
 # 物件データの自動更新
 
-常時動いている Ubuntu サーバーで毎朝、HOME'S と SUUMO を探し直して、サイトのデータを GitHub に push する。
+常時動いている Ubuntu サーバーで毎朝、SUUMO を探し直して、サイトのデータを GitHub に push する（HOME'S はアクセスを断られるので、毎朝の自動更新では動かさない。`data/raw/homes.json` は前回のまま使う）。
 
 ## しくみ
 
@@ -9,7 +9,7 @@
 | 1 | `tools/homes.py` | HOME'S を候補駅ごとに検索し、条件に合う部屋の部屋ページを読む | `data/raw/homes.json` |
 | 2 | `tools/suumo/suumo.py` | SUUMO を路線ごとに検索し、条件に合う部屋の詳しいページを読む | `data/raw/suumo.json` |
 | 3 | `tools/build.py` | 2つをまとめて、同じ部屋は1件にする（HOME'S を優先）。浴室乾燥機の記載で一覧・外した物件・確認待ちに分け、座標を足す | `data/properties.json`・`data/places.json`・`data/status.json` |
-| 4 | `tools/run.sh` | 1〜3を順に動かし、変わっていればコミットして push | — |
+| 4 | `tools/run.sh` | 2・3を順に動かし（1 は手で動かすときだけ）、変わっていればコミットして push | — |
 
 - 探す条件は `data/conditions.json`（サイトの条件ページ）。徒歩・階・家賃は「あと少し（△）」の範囲まで探す
 - 片方のサイトで失敗（アクセスを止められた・読めなかった）しても、その分は前回のデータのまま。空の結果でサイトを上書きしない
@@ -78,15 +78,14 @@ bash tools/run.sh
 HOME'S は「ロボットでないかの確認ページ」を出すので、普通のプログラムでは読めない。Playwright（ブラウザを動かす部品）と Chromium を入れると、`homes.py` がブラウザでページを開き、確認ページはブラウザ自身がこなす。リポジトリの一番上で：
 
 ```
-sudo apt install -y python3-venv
-python3 -m venv .venv
-.venv/bin/pip install playwright
-.venv/bin/python -m playwright install --with-deps chromium
-.venv/bin/python tools/homes.py --check
+pip install --user playwright
+python3 -m playwright install --with-deps chromium
+python3 tools/homes.py --check
 ```
 
-- 4行目は Chromium と必要な部品を入れる（途中でパスワードを聞かれる）
-- `.venv` があれば `run.sh` は自動でそれを使う
+- 1行目は Playwright をホストの python3 に入れる（`externally-managed-environment` と出たら `--break-system-packages` を付ける）
+- 2行目は Chromium と必要な部品を入れる（途中でパスワードを聞かれる）
+- `run.sh` もホストの `python3` で動く（`.venv` は使わない）。ただし今は HOME'S にアクセスを断られる（HTTP 403）ので、`run.sh` は HOME'S を動かさない
 - 正体は隠さない（偽装・CAPTCHA を解くことはしない）。CAPTCHA（人の確認）が出たり、確認ページから進めなかったりしたら止めて、HOME'S は前回のデータのまま。止められたページは `tools/homes_debug.html` に残る
 - HOME'S の利用規約は自動取得を禁止している可能性が高い。使うかどうかは自分の判断で。アクセスはゆっくり（1ページ3秒ほどあける）、画像は読まない
 
