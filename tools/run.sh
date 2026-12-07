@@ -8,6 +8,7 @@
 
 set -u
 cd "$(dirname "$0")/.." || exit 1
+export TZ=Asia/Tokyo
 export PYTHONIOENCODING=utf-8
 export PYTHONUNBUFFERED=1
 export HH_QUIET_HINT=1
