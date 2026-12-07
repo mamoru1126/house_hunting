@@ -238,7 +238,7 @@
         '<a class="btn" href="map.html?id=' + encodeURIComponent(p.id) + '">地図で見る</a>' +
       '</div>' +
       (extra ? '<p class="extra-links">' + extra + '</p>' : '') +
-      '<p class="checked">掲載元 ' + esc(data.source) + '／掲載の更新日 ' + H.dateText(p.listingUpdated) + '</p>' +
+      '<p class="checked">掲載元 ' + esc(/suumo\.jp/.test(p.url || '') ? 'SUUMO' : data.source) + '／掲載の更新日 ' + H.dateText(p.listingUpdated) + '</p>' +
       '</article>';
   }
 
