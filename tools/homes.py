@@ -50,9 +50,28 @@ FLOOR_RE = re.compile(r"(?:^|\s)(B?\d+)(?:\s*-\s*\d+)?\s*階(?!建)")
 _last = [0.0]
 
 
-def blocked(text):
+DEBUG_PAGE = os.path.join(HERE, "homes_debug.html")
+
+
+def blocked(status, text):
+    """本当に止められたページか。HOME'S はふつうのページにも AWS WAF の部品を入れているので、
+    目印だけでは決めない（中身がなく、目印があるときだけ）"""
     t = text or ""
-    return S.looks_blocked(t) or (len(t) < 20000 and any(m in t for m in BLOCK_MARKS))
+    if status in (202, 405) and len(t) < 50000:
+        return True
+    real = "/chintai/room/" in t or "<h1" in t and len(t) > 30000
+    if real:
+        return False
+    return S.looks_blocked(t) or any(m in t for m in BLOCK_MARKS)
+
+
+def save_debug(url, status, text):
+    try:
+        with open(DEBUG_PAGE, "w", encoding="utf-8") as f:
+            f.write("<!-- %s HTTP %s -->\n" % (url, status))
+            f.write(text or "")
+    except Exception:
+        pass
 
 
 def homes_get(url):
@@ -73,13 +92,16 @@ def homes_get(url):
             time.sleep(10)
             continue
         _last[0] = time.time()
-        if blocked(text):
-            raise S.Blocked("HOME'Sに機械的なアクセスと判定された")
+        if blocked(status, text):
+            save_debug(url, status, text)
+            raise S.Blocked("HOME'Sに機械的なアクセスと判定された（HTTP %s・%d文字。中身は tools/homes_debug.html）"
+                            % (status, len(text or "")))
         if status == 200:
             return text
         if status in (404, 410):
             return None
         if status == 403:
+            save_debug(url, status, text)
             raise S.Blocked("HOME'Sにアクセスを断られた（HTTP 403）")
         if status in (429, 503):
             wait = 40 * (attempt + 1)

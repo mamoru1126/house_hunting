@@ -5,3 +5,5 @@ tools/suumo/suumo_result.txt
 __pycache__/
 tools/homes_cache.json
 *.tmp
+tools/homes_debug.html
+log/
