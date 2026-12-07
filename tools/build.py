@@ -35,6 +35,8 @@ PLACES = os.path.join(DATA, "places.json")
 COND = os.path.join(DATA, "conditions.json")
 STATUS = os.path.join(DATA, "status.json")
 SUPER_CACHE = os.path.join(RAW, "osm_supermarkets.json")
+EXTRA_STORES = os.path.join(DATA, "extra_stores.json")
+EXTRA_RANGE = 1000   # この距離（道のりの目安）までの例外の買い物先を足す
 
 SOURCES = (("homes", "LIFULL HOME'S"), ("suumo", "SUUMO"))
 UA = "house-hunting-build/1.0 (personal use; https://github.com/mamoru1126/house_hunting)"
@@ -84,10 +86,12 @@ def dist_m(a, b):
 OVERPASS = ("https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter")
 
 
-def nearest_supermarket(lat, lng, cache):
+def nearest_supermarket(lat, lng, cache, offline=False):
     key = "%.4f,%.4f" % (lat, lng)
     if key in cache:
         return cache[key]
+    if offline:
+        return None
     q = '[out:json][timeout:20];nwr(around:900,%f,%f)["shop"="supermarket"];out center tags;' % (lat, lng)
     for base in OVERPASS:
         try:
@@ -266,16 +270,32 @@ def main():
             no_coords.append(p)
     super_cache = load(SUPER_CACHE, {})
     supers_added = 0
-    if not offline:
+    if True:
         for p in props:
             if p.get("supermarkets") or p["id"] not in new_places:
                 continue
             loc = new_places[p["id"]]
-            s = nearest_supermarket(loc["lat"], loc["lng"], super_cache)
+            s = nearest_supermarket(loc["lat"], loc["lng"], super_cache, offline)
             if s and s.get("m") is not None:
                 p["supermarkets"] = [{"name": s.get("name"), "m": s["m"]}]
                 p["supermarketNote"] = "スーパーの距離は地図データ（OpenStreetMap）で丁目の中心から測った目安"
                 supers_added += 1
+
+    # 例外の買い物先（キューズモールなど）：丁目の中心からの直線距離×1.2を道のりの目安として足す
+    extras = (load(EXTRA_STORES, {}) or {}).get("stores") or []
+    extra_added = 0
+    for p in props:
+        loc = new_places.get(p["id"])
+        if not loc or not extras:
+            continue
+        sm = [s for s in p.get("supermarkets") or [] if not s.get("extra")]
+        for st in extras:
+            m = int(round(dist_m((loc["lat"], loc["lng"]), (st["lat"], st["lng"])) * 1.2 / 10.0) * 10)
+            if m <= EXTRA_RANGE:
+                sm.append({"name": st["name"], "m": m, "extra": True})
+                extra_added += 1
+        sm.sort(key=lambda s: s["m"] if s.get("m") is not None else 99999)
+        p["supermarkets"] = sm
 
     # 6) 書き出し
     out_props = []
@@ -306,6 +326,8 @@ def main():
         say("  外した（%s）：%d室" % (why, len(items)))
     if not_shown:
         say("  浴室乾燥機なしで、ほかの条件も足りない部屋：%d室（表示しない）" % len(not_shown))
+    if extra_added:
+        say("  例外の買い物先（data/extra_stores.json）を足した部屋：%d室" % extra_added)
     if supers_added:
         say("  地図データからスーパーを補った部屋：%d室" % supers_added)
     for p in no_coords:

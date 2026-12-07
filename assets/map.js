@@ -282,11 +282,32 @@
     return attempt(0);
   }
 
+  /* 例外の買い物先（data/extra_stores.json。キューズモールなど、食料品店の検索に出てこない場所） */
+  function extraStores(home) {
+    return fetch('data/extra_stores.json', { cache: 'no-cache' })
+      .then(function (res) { return res.ok ? res.json() : {}; })
+      .catch(function () { return {}; })
+      .then(function (json) {
+        return (json.stores || []).filter(function (s) {
+          return dist(home, [s.lat, s.lng]) <= SEARCH_RADIUS;
+        }).map(function (s) {
+          return { name: s.name, lat: s.lat, lng: s.lng, extra: true };
+        });
+      });
+  }
+
   function findSupermarkets(gm, home) {
     var first = gm ? supermarketsFromGoogle(gm, home) : Promise.reject(new Error('Google マップが読み込めていません'));
-    return first.catch(function (err) {
+    var main = first.catch(function (err) {
       diag('Google のスーパー検索（Places API）', err && err.message === 'empty' ? new Error('900m以内にチェーンのスーパーなし') : err);
       return supermarketsFromOsm(home);
+    });
+    return Promise.all([
+      main.catch(function (err) { return { items: [], source: '', error: err }; }),
+      extraStores(home)
+    ]).then(function (r) {
+      if (r[0].error && !r[1].length) throw r[0].error;
+      return { items: r[0].items.concat(r[1]), source: r[0].source };
     });
   }
 
@@ -400,7 +421,7 @@
         }
         els.supers.innerHTML = supers.map(function (s) {
           return '<li><p class="near-name">' + esc(s.name) + '<span class="walk">' + walkShort(s) + '</span>' +
-            (s.listed ? '<span class="tag">掲載のお店</span>' : '') + '</p>' +
+            (s.listed ? '<span class="tag">掲載のお店</span>' : '') + (s.extra ? '<span class="tag">買い物先として追加</span>' : '') + '</p>' +
             '<p class="near-meta">' + walkText(s) + '</p>' +
             '<a class="linkish" href="' + dirUrl(origin, [s.lat, s.lng]) + '" target="_blank" rel="noopener">Googleマップで道順を見る</a></li>';
         }).join('');
@@ -411,8 +432,8 @@
 
       renderStations();
 
-      var listedNames = (p.supermarkets || []).map(function (s) { return s.name; }).filter(Boolean);
-      var listedText = (p.supermarkets || []).filter(function (s) { return s.m != null; }).map(function (s) {
+      var listedNames = (p.supermarkets || []).filter(function (s) { return !s.extra; }).map(function (s) { return s.name; }).filter(Boolean);
+      var listedText = (p.supermarkets || []).filter(function (s) { return s.m != null && !s.extra; }).map(function (s) {
         return (s.name || '店名の記載なし') + ' ' + s.m + 'm';
       });
       els.listingSuper.textContent = listedText.length
@@ -451,11 +472,11 @@
           var items = found.items;
           items.forEach(function (s) {
             s.d = dist(home, [s.lat, s.lng]);
-            s.listed = matchesListed(s.name, listedNames);
+            s.listed = !s.extra && matchesListed(s.name, listedNames);
           });
           items.sort(function (a, b) { return a.d - b.d; });
           var top = items.slice(0, 4);
-          items.forEach(function (s) { if (s.listed && top.indexOf(s) === -1) top.push(s); });
+          items.forEach(function (s) { if ((s.listed || s.extra) && top.indexOf(s) === -1) top.push(s); });
           supers = top;
           renderSupers();
           if (g && top.length) {
