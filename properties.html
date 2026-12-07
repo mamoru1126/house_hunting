@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap">
-  <link rel="stylesheet" href="assets/style.css?v=20261207f">
+  <link rel="stylesheet" href="assets/style.css?v=20261207g">
 </head>
 <body>
   <a class="skip" href="#list">物件一覧へ移動</a>
@@ -40,8 +40,15 @@
     </section>
   </header>
 
-  <nav class="toolbar" aria-label="駅で絞り込む">
-    <div class="chips" id="station-chips" role="group" aria-label="駅で絞り込む"></div>
+  <nav class="toolbar" aria-labelledby="area-label">
+    <div class="area-head">
+      <span class="area-label" id="area-label">エリアを選ぶ</span>
+      <span class="area-hint" id="area-hint" hidden>横にスライドで他の駅も選べます</span>
+    </div>
+    <div class="chips-wrap" id="chips-wrap">
+      <div class="chips" id="station-chips" role="group" aria-labelledby="area-label"></div>
+      <button type="button" class="chips-more" id="chips-more" aria-label="ほかの駅を表示" hidden>›</button>
+    </div>
   </nav>
 
   <div class="controls">
@@ -87,7 +94,7 @@
     <p class="footnote" id="footnote"></p>
   </footer>
 
-  <script src="assets/core.js?v=20261207f" defer></script>
-  <script src="assets/properties.js?v=20261207f" defer></script>
+  <script src="assets/core.js?v=20261207g" defer></script>
+  <script src="assets/properties.js?v=20261207g" defer></script>
 </body>
 </html>

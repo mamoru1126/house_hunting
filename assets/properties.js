@@ -18,13 +18,16 @@
   var data = null;
   var cond = null;
   var evaluated = [];
-  var state = { station: 'all', sort: 'recommend', favOnly: false, favs: new Set(H.readStore(H.KEYS.favs) || []) };
+  var state = { station: null, sort: 'recommend', favOnly: false, favs: new Set(H.readStore(H.KEYS.favs) || []) };
 
   var els = {
     banner: document.getElementById('banner'),
     lede: document.getElementById('lede'),
     rules: document.getElementById('legend-rules'),
     chips: document.getElementById('station-chips'),
+    chipsWrap: document.getElementById('chips-wrap'),
+    chipsMore: document.getElementById('chips-more'),
+    areaHint: document.getElementById('area-hint'),
     sort: document.getElementById('sort'),
     favFilter: document.getElementById('fav-filter'),
     jump: document.getElementById('jump'),
@@ -49,7 +52,6 @@
   };
 
   function matchesStation(e, station) {
-    if (station === 'all') return true;
     return (e.p.near || []).some(function (n) { return n.station === station; });
   }
 
@@ -82,6 +84,45 @@
       return '<button type="button" class="chip" data-station="' + esc(s) + '" aria-pressed="' + (state.station === s) + '"' +
         (count === 0 ? ' disabled' : '') + '>' + esc(label) + '<span class="n">' + count + '</span></button>';
     }).join('');
+    updateChipsOverflow();
+  }
+
+  /* 駅のボタンが横にはみ出しているときは、右端をぼかして「›」とひとことを出す */
+  function updateChipsOverflow() {
+    var c = els.chips;
+    var more = c.scrollWidth - c.clientWidth - c.scrollLeft > 4;
+    var overflow = c.scrollWidth - c.clientWidth > 4;
+    els.chipsWrap.classList.toggle('has-more', more);
+    els.chipsMore.hidden = !more;
+    els.areaHint.hidden = !overflow;
+  }
+
+  function pickStation(requested) {
+    var stations = H.candidateStations(cond);
+    if (requested && stations.indexOf(requested) !== -1) return requested;
+    var withRooms = stations.filter(function (s) {
+      return evaluated.some(function (e) { return matchesStation(e, s); });
+    });
+    return withRooms[0] || stations[0] || null;
+  }
+
+  function rememberStation() {
+    try {
+      var url = new URL(location.href);
+      url.searchParams.set('station', state.station);
+      history.replaceState(null, '', url.pathname + url.search + url.hash);
+    } catch (e) { /* 古いブラウザでは URL に残さない */ }
+  }
+
+  function scrollChipIntoView() {
+    var on = els.chips.querySelector('.chip[aria-pressed="true"]');
+    if (!on) return;
+    var c = els.chips;
+    var left = on.offsetLeft - c.offsetLeft;
+    if (left < c.scrollLeft || left + on.offsetWidth > c.scrollLeft + c.clientWidth) {
+      c.scrollLeft = Math.max(0, left - 12);
+    }
+    updateChipsOverflow();
   }
 
   function stampsHtml(e) {
@@ -223,7 +264,7 @@
       var reason = state.favOnly
         ? '「気になる」に入れた部屋がまだありません。☆を押すと、この端末に保存されます。'
         : 'この条件に合う部屋はありませんでした。';
-      html = '<div class="empty"><p>' + esc(reason) + '</p><button type="button" data-reset="1">すべての部屋を表示する</button></div>';
+      html = '<div class="empty"><p>' + esc(reason) + '</p>' + (state.favOnly ? '<button type="button" data-reset="1">この駅の部屋をすべて表示する</button>' : '') + '</div>';
     }
 
     els.list.innerHTML = html;
@@ -247,8 +288,17 @@
     var btn = ev.target.closest('.chip');
     if (!btn || btn.disabled) return;
     var s = btn.getAttribute('data-station');
-    state.station = state.station === s ? 'all' : s;
+    if (s === state.station) return;
+    state.station = s;
+    rememberStation();
     renderAll();
+    scrollChipIntoView();
+  });
+
+  els.chips.addEventListener('scroll', updateChipsOverflow, { passive: true });
+  window.addEventListener('resize', updateChipsOverflow);
+  els.chipsMore.addEventListener('click', function () {
+    els.chips.scrollBy({ left: els.chips.clientWidth * 0.7, behavior: 'smooth' });
   });
 
   els.sort.addEventListener('change', function () {
@@ -275,7 +325,6 @@
       return;
     }
     if (ev.target.closest('[data-reset]')) {
-      state.station = 'all';
       state.favOnly = false;
       els.favFilter.setAttribute('aria-pressed', 'false');
       renderAll();
@@ -297,7 +346,10 @@
       els.lede.textContent = '';
       els.lede.hidden = true;
       renderExcluded();
+      state.station = pickStation(new URLSearchParams(location.search).get('station'));
+      if (state.station) rememberStation();
       renderAll();
+      scrollChipIntoView();
       if (data.searchedWith) els.method.textContent = H.dateText(data.checkedAt) + '、LIFULL HOME\'S で' + data.searchedWith + 'しています。';
       els.footnote.textContent = '掲載の確認日：' + H.dateText(data.checkedAt) + '。間取り図・写真・最新の空室は掲載元で確認してください。';
       window.setTimeout(function () { document.body.classList.remove('intro'); }, 2600);

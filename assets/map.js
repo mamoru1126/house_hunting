@@ -349,7 +349,7 @@
         showError('この物件は見つかりませんでした。物件の一覧から選び直してください。');
         return;
       }
-      els.back.href = 'properties.html#p-' + encodeURIComponent(p.id);
+      els.back.href = 'properties.html' + ((p.near || [])[0] ? '?station=' + encodeURIComponent(p.near[0].station) : '') + '#p-' + encodeURIComponent(p.id);
       els.title.textContent = p.name + ' ' + p.unit;
       document.title = p.name + 'の地図｜中央線・京阪沿線の部屋さがし';
 
