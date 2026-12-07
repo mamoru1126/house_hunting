@@ -600,12 +600,13 @@
       "facing": "東",
       "bathDryer": "ok",
       "kitchen": { "burners": 3, "text": "システムキッチン・3口以上コンロ・対面式キッチン" },
-      "supermarkets": [],
+      "supermarkets": [{ "name": "アプロ", "m": 120 }],
       "features": ["オートロック", "宅配ボックス", "追い焚き", "独立洗面台"],
       "available": "'27年1月下旬",
       "listingUpdated": "2026-12-06",
       "url": "https://suumo.jp/chintai/jnc_000111176967/?bc=100536343569",
-      "notes": ["各部屋の広さは掲載に記載なし（間取り図で確認）"]
+      "notes": ["各部屋の広さは掲載に記載なし（間取り図で確認）"],
+      "supermarketNote": "スーパーの距離は地図データ（OpenStreetMap）で丁目の中心から測った目安"
     },
     {
       "id": "suumo-000111176964",
@@ -627,12 +628,13 @@
       "facing": "西",
       "bathDryer": "ok",
       "kitchen": { "burners": 3, "text": "システムキッチン・3口以上コンロ・対面式キッチン" },
-      "supermarkets": [],
+      "supermarkets": [{ "name": "アプロ", "m": 120 }],
       "features": ["オートロック", "宅配ボックス", "追い焚き", "独立洗面台"],
       "available": "'27年1月下旬",
       "listingUpdated": "2026-12-06",
       "url": "https://suumo.jp/chintai/jnc_000111176964/?bc=100536291623",
-      "notes": ["各部屋の広さは掲載に記載なし（間取り図で確認）"]
+      "notes": ["各部屋の広さは掲載に記載なし（間取り図で確認）"],
+      "supermarketNote": "スーパーの距離は地図データ（OpenStreetMap）で丁目の中心から測った目安"
     }
   ],
   "excluded": [
