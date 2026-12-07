@@ -13,7 +13,7 @@
   --yamabuki-tint: #FBF3E2;
   --nezumi: #6A7285;
   --toolbar-bg: rgba(238, 241, 244, 0.94);
-  --mincho: "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif;
+  --heading: "Meiryo", "メイリオ", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
   --gothic: "BIZ UDPGothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", sans-serif;
   color-scheme: light dark;
 }
@@ -95,7 +95,7 @@ main,
 
 .masthead h1 {
   margin: 0;
-  font: 800 24px/1.4 var(--mincho);
+  font: 700 24px/1.4 var(--heading);
   letter-spacing: 0.04em;
 }
 
@@ -312,7 +312,7 @@ main:focus {
 
 .group-head h2 {
   margin: 0;
-  font: 800 19px/1.4 var(--mincho);
+  font: 700 19px/1.4 var(--heading);
   letter-spacing: 0.03em;
 }
 
@@ -388,7 +388,7 @@ main:focus {
 
 .bldg {
   margin: 0;
-  font: 600 19px/1.45 var(--mincho);
+  font: 700 19px/1.45 var(--heading);
   letter-spacing: 0.02em;
 }
 
@@ -446,7 +446,7 @@ main:focus {
 }
 
 .price .num {
-  font: 800 30px/1.1 var(--mincho);
+  font: 700 30px/1.1 var(--heading);
   letter-spacing: 0.01em;
 }
 
@@ -901,7 +901,7 @@ button.btn.primary {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font: 800 30px/1 var(--mincho);
+  font: 700 30px/1 var(--heading);
 }
 
 .door-seal.props {
@@ -925,7 +925,7 @@ button.btn.primary {
 }
 
 .door-title {
-  font: 800 22px/1.35 var(--mincho);
+  font: 700 22px/1.35 var(--heading);
   letter-spacing: 0.04em;
 }
 
@@ -967,7 +967,7 @@ body.home .colophon {
 
 .cond-sec h2 {
   margin: 0 0 10px;
-  font: 800 18px/1.4 var(--mincho);
+  font: 700 18px/1.4 var(--heading);
   letter-spacing: 0.03em;
 }
 
@@ -1331,7 +1331,7 @@ body.dialog-open {
 
 .dialog h2 {
   margin: 0 0 6px;
-  font: 800 19px/1.4 var(--mincho);
+  font: 700 19px/1.4 var(--heading);
 }
 
 .dialog h2:focus {
@@ -1505,7 +1505,7 @@ body.dialog-open {
 
 .near-list h2 {
   margin: 0 0 6px;
-  font: 800 17px/1.4 var(--mincho);
+  font: 700 17px/1.4 var(--heading);
 }
 
 .near-list ul {
