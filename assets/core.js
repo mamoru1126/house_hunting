@@ -312,16 +312,29 @@
       .toLowerCase();
   }
 
+  /* 同じ部屋か（tools/common.py の same_room と同じ規則） */
   function sameRoom(a, b) {
     if (a.floor == null || a.floor !== b.floor) return false;
-    if (a.area == null || b.area == null || Math.abs(a.area - b.area) > (a.tol || b.tol || 0.6)) return false;
-    if (a.addr && b.addr && a.addr === b.addr) return true;
-    if (!a.generic && !b.generic && a.name && b.name && (a.name.indexOf(b.name) !== -1 || b.name.indexOf(a.name) !== -1)) return true;
+    if (a.area == null || b.area == null) return false;
+    var diff = Math.abs(a.area - b.area);
+    if (diff > Math.max(a.tol || 0.3, b.tol || 0.3)) return false;
+    var named = !a.generic && !b.generic && a.name && b.name;
+    if (named && (a.name.indexOf(b.name) !== -1 || b.name.indexOf(a.name) !== -1)) return true;
+    if (a.addr && b.addr && a.addr === b.addr) {
+      if (!named) return true;
+      return diff <= 0.05 && !!a.total && Math.abs(a.total - b.total) <= 5000;
+    }
+    if ((!a.addr || !b.addr) && !named && a.year && a.year === b.year &&
+        (a.stations || []).some(function (s) { return (b.stations || []).indexOf(s) !== -1; })) {
+      return !!a.total && Math.abs(a.total - b.total) <= 5000;
+    }
     return false;
   }
 
   function roomOfProperty(p) {
-    return { floor: p.floor, area: p.area, addr: addrKey(p.address), name: nameKey(p.name), generic: isGenericName(p.name) };
+    return { floor: p.floor, area: p.area, addr: addrKey(p.address), name: nameKey(p.name), generic: isGenericName(p.name),
+      total: (p.rent || 0) + (p.fee || 0), stations: (p.near || []).map(function (n) { return n.station; }),
+      year: String(p.built || '').slice(0, 4) };
   }
 
   function roomOfExcluded(x) {
@@ -329,7 +342,11 @@
     var summary = nfkc(x.summary);
     var f = name.match(/(\d+)階/);
     var a = summary.match(/([\d.]+)\s*(㎡|m)/);
-    return { floor: f ? Number(f[1]) : null, area: a ? Number(a[1]) : null, addr: '', name: nameKey(name), generic: isGenericName(name), tol: 1.0 };
+    var t = summary.match(/月\s*([\d.]+)\s*万/);
+    var st = summary.match(/^(\S+?)\s*徒歩/);
+    var y = summary.match(/(\d{4})年築/);
+    return { floor: f ? Number(f[1]) : null, area: a ? Number(a[1]) : null, addr: '', name: nameKey(name), generic: isGenericName(name), tol: 1.0,
+      total: t ? Math.round(Number(t[1]) * 10000) : 0, stations: st ? [st[1]] : [], year: y ? y[1] : '' };
   }
 
   function isHomes(p) {

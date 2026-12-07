@@ -238,7 +238,7 @@
         '<a class="btn" href="map.html?id=' + encodeURIComponent(p.id) + '">地図で見る</a>' +
       '</div>' +
       (extra ? '<p class="extra-links">' + extra + '</p>' : '') +
-      '<p class="checked">掲載元 ' + esc(/suumo\.jp/.test(p.url || '') ? 'SUUMO' : data.source) + '／掲載の更新日 ' + H.dateText(p.listingUpdated) + '</p>' +
+      '<p class="checked">掲載元 ' + esc(/suumo\.jp/.test(p.url || '') ? 'SUUMO' : /homes\.co\.jp/.test(p.url || '') ? 'LIFULL HOME\'S' : data.source) + '／掲載の更新日 ' + H.dateText(p.listingUpdated) + '</p>' +
       '</article>';
   }
 
@@ -352,7 +352,7 @@
       if (state.station) rememberStation();
       renderAll();
       scrollChipIntoView();
-      if (data.searchedWith) els.method.textContent = H.dateText(data.checkedAt) + '、LIFULL HOME\'S で' + data.searchedWith + 'しています。';
+      if (data.searchedWith) els.method.textContent = H.dateText(data.checkedAt) + '、' + (data.source || 'LIFULL HOME\'S') + ' で' + data.searchedWith + 'しています。';
       els.footnote.textContent = '掲載の確認日：' + H.dateText(data.checkedAt) + '。間取り図・写真・最新の空室は掲載元で確認してください。';
       window.setTimeout(function () { document.body.classList.remove('intro'); }, 2600);
     })
