@@ -782,6 +782,34 @@ def criteria(cond):
     }
 
 
+def resolve_codes(st):
+    """stations.json の "ek_39541" のような駅だけの番号を、SUUMOの駅ページから「路線4桁＋駅5桁」に直す"""
+    problems = []
+    hints = st.get("lineHints") or {}
+    lines = st.setdefault("lines", {})
+    for name, codes in (st.get("stations") or {}).items():
+        new = []
+        for c in codes:
+            m = re.match(r"^ek_(\d{5})$", c)
+            if not m:
+                new.append(c)
+                continue
+            ek5 = m.group(1)
+            html = suumo_get(SUUMO + "/chintai/osaka/ek_%s/" % ek5) or ""
+            found = sorted(set(re.findall(r"(?<!\d)(\d{4})" + ek5 + r"(?!\d)", html)))
+            if not found:
+                say("   ※ %s（%s）の路線の番号が SUUMO の駅ページから見つからへんかった" % (name, hints.get(ek5, ek5)))
+                problems.append("%s（%s）の番号が見つからへん" % (name, hints.get(ek5, ek5)))
+                continue
+            for rn in found:
+                new.append(rn + ek5)
+                if rn not in lines:
+                    lines[rn] = hints.get(ek5, rn)
+                say("   %s（%s）の番号：%s%s（tools/suumo/stations.json に書くときはこれ）" % (name, lines[rn], rn, ek5))
+        st["stations"][name] = new
+    return problems
+
+
 def build_queries(crit, st):
     by_line = {}
     missing = []
@@ -1054,6 +1082,7 @@ def run(args):
     except Exception as e:
         raise SystemExit("サイトのデータが読めへんかった（%s）。ネットにつながってるか確認してな" % e)
     crit = criteria(cond)
+    code_problems = resolve_codes(st)
     queries, missing = build_queries(crit, st)
     say("   候補駅：%s" % "・".join(crit["stations"]))
     say("   条件：%s／%d階以上／徒歩%d分以内／%s%s以下"
@@ -1068,7 +1097,7 @@ def run(args):
     say("② SUUMOを検索中…（%d路線。アクセスの間隔をあけるので少し時間がかかる）" % len(queries))
     seen_rooms = {}
     stats = {"buildings": 0, "rooms": 0, "outOfArea": 0, "failed": {}, "sameInSuumo": 0, "onSite": 0}
-    problems = []
+    problems = list(code_problems)
     on_site = []
     max_pages = 1 if check else MAX_PAGES
     for q in queries:
