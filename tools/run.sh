@@ -13,6 +13,12 @@ export PYTHONIOENCODING=utf-8
 export PYTHONUNBUFFERED=1
 export HH_QUIET_HINT=1
 
+# Playwright を入れた .venv があればそれを使う（HOME'S をブラウザで読むため）
+PY=python3
+if [ -x .venv/bin/python ]; then
+  PY=.venv/bin/python
+fi
+
 log() {
   echo "[$(date '+%F %T')] $*"
 }
@@ -49,19 +55,19 @@ if ! sync_repo; then
   exit 1
 fi
 
-if python3 tools/homes.py; then
+if "$PY" tools/homes.py; then
   log "HOME'S：完了"
 else
   log "HOME'S：失敗（前回のデータのまま）"
 fi
 
-if python3 tools/suumo/suumo.py; then
+if "$PY" tools/suumo/suumo.py; then
   log "SUUMO：完了"
 else
   log "SUUMO：失敗（前回のデータのまま）"
 fi
 
-if ! python3 tools/build.py; then
+if ! "$PY" tools/build.py; then
   log "サイトのデータづくりに失敗したので、今回の変更は捨てて中止"
   git checkout -- data
   exit 1

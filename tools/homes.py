@@ -9,6 +9,10 @@ LIFULL HOME'S から条件に合う部屋を集めて data/raw/homes.json に書
 ・条件は data/conditions.json、駅のページは tools/homes_stations.json
 ・一覧で「家賃・徒歩・間取り」を絞り、手元で「階」なども確かめてから部屋ページを読む
 ・止められたり、どの駅も読めなかったりしたときは data/raw/homes.json を書き換えない（前回のデータのまま）
+・Playwright（ブラウザを動かす部品）が入っていれば、本物のブラウザ（Chromium）でページを開く。
+  HOME'S の「ロボットでないかの確認ページ」はブラウザ自身がこなす。正体は隠さない（偽装・CAPTCHAを解くことはしない）。
+  CAPTCHA（人の確認）が出たり、確認ページから進めなかったりしたら、そこで止める
+  HH_HOMES_FETCH=http でブラウザを使わない、HH_HOMES_FETCH=browser でブラウザ必須
 """
 
 import datetime
@@ -74,6 +78,124 @@ def save_debug(url, status, text):
         pass
 
 
+def challenge_page(text):
+    t = text or ""
+    return ("challenge-container" in t or "AwsWafIntegration" in t) and "/chintai/room/" not in t and len(t) < 50000
+
+
+class Browser(object):
+    """本物のブラウザ（Chromium）でページを開く。確認ページはブラウザ自身がこなして読み込み直すので、それを待つ"""
+
+    def __init__(self):
+        from playwright.sync_api import sync_playwright
+        self._pw = sync_playwright().start()
+        try:
+            self._browser = self._pw.chromium.launch(headless=True)
+        except Exception:
+            self._pw.stop()
+            raise
+        self._ctx = self._browser.new_context(locale="ja-JP", timezone_id="Asia/Tokyo")
+        self._ctx.route("**/*", self._route)
+        self.page = self._ctx.new_page()
+        self.status = None
+        self.passed = 0
+        self.page.on("response", self._on_response)
+
+    @staticmethod
+    def _route(route):
+        # 画像・動画・フォントは読まない（相手の負担を減らす）
+        if route.request.resource_type in ("image", "media", "font"):
+            return route.abort()
+        return route.continue_()
+
+    def _on_response(self, resp):
+        try:
+            if resp.request.resource_type == "document" and resp.frame == self.page.main_frame:
+                self.status = resp.status
+        except Exception:
+            pass
+
+    def _content(self):
+        for _ in range(10):
+            try:
+                return self.page.content()
+            except Exception:
+                time.sleep(1)  # 読み込み直しの途中
+        return ""
+
+    def _settle(self):
+        try:
+            self.page.wait_for_load_state("load", timeout=15000)
+        except Exception:
+            pass
+
+    def get(self, url):
+        self.status = None
+        resp = self.page.goto(url, wait_until="domcontentloaded", timeout=60000)
+        status = resp.status if resp is not None else self.status
+        self._settle()
+        html = self._content()
+        waited = 0
+        while challenge_page(html) and waited < 45:
+            time.sleep(3)
+            waited += 3
+            html = self._content()
+        if waited and not challenge_page(html):
+            self.passed += 1
+            try:
+                self.page.wait_for_load_state("domcontentloaded", timeout=20000)
+            except Exception:
+                pass
+            self._settle()
+            html = self._content()
+            status = self.status or 200
+        return status, html
+
+    def close(self):
+        for f in (self._ctx.close, self._browser.close, self._pw.stop):
+            try:
+                f()
+            except Exception:
+                pass
+
+
+BROWSER = [None]
+
+
+def start_browser():
+    mode = os.environ.get("HH_HOMES_FETCH", "auto")
+    if mode == "http":
+        return
+    try:
+        BROWSER[0] = Browser()
+        say("   ブラウザ（Chromium）で読む")
+    except ImportError:
+        if mode == "browser":
+            say("Playwright が入っていない（入れ方は tools/README.md）")
+            sys.exit(1)
+    except Exception as e:
+        say("   ブラウザを起動できへんかった（%s）" % str(e).splitlines()[0][:200])
+        if mode == "browser":
+            sys.exit(1)
+        say("   ブラウザなしで読む")
+
+
+def stop_browser():
+    if BROWSER[0] is not None:
+        if BROWSER[0].passed:
+            say("   確認ページ：%d回（ブラウザがこなした）" % BROWSER[0].passed)
+        BROWSER[0].close()
+        BROWSER[0] = None
+
+
+def fetch_page(url):
+    if BROWSER[0] is not None:
+        return BROWSER[0].get(url)
+    return S.fetch(url, headers={
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Referer": ORIGIN + "/"})
+
+
 def homes_get(url):
     """ページを取る。間隔をあけ、止められたら S.Blocked を投げる。読めないページは None"""
     for attempt in range(3):
@@ -81,9 +203,7 @@ def homes_get(url):
         if gap > 0:
             time.sleep(gap)
         try:
-            status, text = S.fetch(url, headers={
-                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-                "Referer": ORIGIN + "/"})
+            status, text = fetch_page(url)
         except SystemExit:
             raise
         except Exception as e:
@@ -94,8 +214,14 @@ def homes_get(url):
         _last[0] = time.time()
         if blocked(status, text):
             save_debug(url, status, text)
-            raise S.Blocked("HOME'Sに機械的なアクセスと判定された（HTTP %s・%d文字。中身は tools/homes_debug.html）"
-                            % (status, len(text or "")))
+            if status == 405 or "captcha" in (text or "").lower():
+                why = "CAPTCHA（人の確認）が出た。解かずに止める"
+            elif BROWSER[0] is not None:
+                why = "ブラウザでも確認ページから進めへんかった"
+            else:
+                why = "確認ページが出た（Playwright を入れるとブラウザで読める。tools/README.md）"
+            raise S.Blocked("HOME'Sに機械的なアクセスと判定された：%s（HTTP %s・%d文字。中身は tools/homes_debug.html）"
+                            % (why, status, len(text or "")))
         if status == 200:
             return text
         if status in (404, 410):
@@ -545,6 +671,7 @@ def main():
     say("   候補駅：%s／%s／%d階以上／徒歩%d分以内／%s%d万円以下"
         % ("・".join(crit["stations"]), "・".join(crit["layouts"]), crit["minFloor"], crit["maxWalk"],
            "管理費込み" if crit["withFee"] else "家賃", crit["maxTotal"] // 10000))
+    start_browser()
     try:
         rooms, searched, problems = collect(crit, conf, check)
     except S.Blocked as e:
@@ -668,3 +795,5 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         say("\n途中で止めた。")
         sys.exit(130)
+    finally:
+        stop_browser()

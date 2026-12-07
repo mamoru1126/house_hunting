@@ -73,7 +73,24 @@ bash tools/run.sh
 - `--check` は各駅（各路線）の1ページ目だけ読んで、読めたかを表示する。HOME'S で「読めた行0」や「建物が分からん行」が多いときは、その画面を Claude に送る
 - `bash tools/run.sh` が本番と同じ。最後に「push した」と出れば、数分でサイトに反映される
 
-### 5. 毎朝動かす
+### 5. HOME'S 用にブラウザを入れる
+
+HOME'S は「ロボットでないかの確認ページ」を出すので、普通のプログラムでは読めない。Playwright（ブラウザを動かす部品）と Chromium を入れると、`homes.py` がブラウザでページを開き、確認ページはブラウザ自身がこなす。リポジトリの一番上で：
+
+```
+sudo apt install -y python3-venv
+python3 -m venv .venv
+.venv/bin/pip install playwright
+.venv/bin/python -m playwright install --with-deps chromium
+.venv/bin/python tools/homes.py --check
+```
+
+- 4行目は Chromium と必要な部品を入れる（途中でパスワードを聞かれる）
+- `.venv` があれば `run.sh` は自動でそれを使う
+- 正体は隠さない（偽装・CAPTCHA を解くことはしない）。CAPTCHA（人の確認）が出たり、確認ページから進めなかったりしたら止めて、HOME'S は前回のデータのまま。止められたページは `tools/homes_debug.html` に残る
+- HOME'S の利用規約は自動取得を禁止している可能性が高い。使うかどうかは自分の判断で。アクセスはゆっくり（1ページ3秒ほどあける）、画像は読まない
+
+### 6. 毎朝動かす
 
 ```
 bash tools/systemd/install.sh

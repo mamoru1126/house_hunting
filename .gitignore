@@ -7,3 +7,4 @@ tools/homes_cache.json
 *.tmp
 tools/homes_debug.html
 log/
+.venv/
