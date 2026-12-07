@@ -187,8 +187,8 @@
       "facing": "西",
       "bathDryer": "ok",
       "kitchen": { "burners": 2, "text": "ガスコンロ2口・システムキッチン・カウンター" },
-      "supermarkets": [],
-      "supermarketNote": "掲載の生活情報は「スーパー 1,855m（ライフ セントラルスクエア森ノ宮店）」。同じ東野田町1丁目の別の物件は「スーパー 257m」表記なので、実際の最寄りを確認",
+      "supermarkets": [{ "name": "コム・アミジマ", "m": 240 }],
+      "supermarketNote": "スーパーの距離は地図データ（OpenStreetMap）で丁目の中心から測った目安",
       "features": ["オートロック", "宅配ボックス", "独立洗面台", "エレベーター"],
       "available": "即入居可",
       "listingUpdated": "2026-12-04",
@@ -545,12 +545,13 @@
       "facing": "西",
       "bathDryer": "ok",
       "kitchen": { "burners": 2, "text": "ガスコンロ対応・システムキッチン・2口コンロ・独立型キッチン" },
-      "supermarkets": [],
+      "supermarkets": [{ "name": "コム・アミジマ", "m": 240 }],
       "features": ["オートロック", "宅配ボックス", "独立洗面台"],
       "available": "即入居可",
       "listingUpdated": "2026-12-06",
       "url": "https://suumo.jp/chintai/jnc_000109136981/?bc=100538398344",
-      "notes": []
+      "notes": [],
+      "supermarketNote": "スーパーの距離は地図データ（OpenStreetMap）で丁目の中心から測った目安"
     },
     {
       "id": "suumo-000111176966",
