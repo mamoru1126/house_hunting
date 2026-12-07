@@ -1,0 +1,102 @@
+# 物件データの自動更新
+
+常時動いている Ubuntu サーバーで毎朝、HOME'S と SUUMO を探し直して、サイトのデータを GitHub に push する。
+
+## しくみ
+
+| 順番 | プログラム | やること | 書き出すファイル |
+| --- | --- | --- | --- |
+| 1 | `tools/homes.py` | HOME'S を候補駅ごとに検索し、条件に合う部屋の部屋ページを読む | `data/raw/homes.json` |
+| 2 | `tools/suumo/suumo.py` | SUUMO を路線ごとに検索し、条件に合う部屋の詳しいページを読む | `data/raw/suumo.json` |
+| 3 | `tools/build.py` | 2つをまとめて、同じ部屋は1件にする（HOME'S を優先）。浴室乾燥機の記載で一覧・外した物件・確認待ちに分け、座標を足す | `data/properties.json`・`data/places.json`・`data/status.json` |
+| 4 | `tools/run.sh` | 1〜3を順に動かし、変わっていればコミットして push | — |
+
+- 探す条件は `data/conditions.json`（サイトの条件ページ）。徒歩・階・家賃は「あと少し（△）」の範囲まで探す
+- 片方のサイトで失敗（アクセスを止められた・読めなかった）しても、その分は前回のデータのまま。空の結果でサイトを上書きしない
+- 部屋ページは30日覚えておく（`tools/homes_cache.json`・`tools/suumo/suumo_cache.json`、コミットしない）。初回は30分〜1時間ほど、2回目からは新しい部屋の分だけ読む
+- 何がうまくいかなかったかは `data/status.json` の `problems` に残る
+- 候補駅を足したときは、HOME'S の駅ページ（`tools/homes_stations.json`）と SUUMO の駅の番号（`tools/suumo/stations.json`）も足す。足していない駅は探さずに `problems` に出る
+
+## サーバーの準備（1回だけ）
+
+### 1. このリポジトリだけに書き込める鍵（デプロイキー）を作る
+
+```
+ssh-keygen -t ed25519 -N "" -C "house_hunting server" -f ~/.ssh/house_hunting_deploy
+cat ~/.ssh/house_hunting_deploy.pub
+```
+
+表示された1行を、GitHub の house_hunting → Settings → Deploy keys → Add deploy key に貼り、「Allow write access」にチェックを入れて保存する。
+
+### 2. SSH にその鍵を使わせる
+
+```
+cat >> ~/.ssh/config <<'EOF'
+Host github-house
+  HostName github.com
+  User git
+  IdentityFile ~/.ssh/house_hunting_deploy
+  IdentitiesOnly yes
+EOF
+```
+
+```
+ssh -T github-house
+```
+
+初回は `yes` と打つ。「successfully authenticated」と出ればOK。
+
+### 3. リポジトリを用意する
+
+まだクローンしていないとき：
+
+```
+git clone github-house:mamoru1126/house_hunting.git ~/house_hunting
+```
+
+すでにクローンしてあるとき（そのフォルダで）：
+
+```
+git remote set-url origin github-house:mamoru1126/house_hunting.git
+git pull
+```
+
+### 4. 動くか確かめる
+
+```
+cd ~/house_hunting
+python3 tools/homes.py --check
+python3 tools/suumo/suumo.py --check
+bash tools/run.sh
+```
+
+- `--check` は各駅（各路線）の1ページ目だけ読んで、読めたかを表示する。HOME'S で「読めた行0」や「建物が分からん行」が多いときは、その画面を Claude に送る
+- `bash tools/run.sh` が本番と同じ。最後に「push した」と出れば、数分でサイトに反映される
+
+### 5. 毎朝動かす
+
+```
+bash tools/systemd/install.sh
+sudo loginctl enable-linger $USER
+```
+
+- 毎朝6時40分（日本時間）ごろに動く。時刻を変えるときは `bash tools/systemd/install.sh 05:30` のように渡す
+- 2行目は、ログインしていない間も動かすための設定（1回だけ）
+- サーバーが止まっていた日は、次に起動したときに動く
+
+## ふだん使うコマンド
+
+```
+systemctl --user list-timers house-hunting.timer
+systemctl --user start house-hunting.service
+journalctl --user -u house-hunting -n 100
+systemctl --user disable --now house-hunting.timer
+```
+
+上から、次に動く時刻・今すぐ1回動かす・ログを見る・止める。
+
+## メモ
+
+- コミットの名前は、サーバーの git に名前を設定していなければ「house-hunting bot」になる
+- push の前に GitHub の最新を取り込む。まだ送れていない自動更新が手での修正とぶつかったときは、自動更新の方を捨てて GitHub に合わせる（次の回に作り直す）
+- 手元のPCやサーバーで1つずつ動かすこともできる（`python3 tools/homes.py` → `python3 tools/suumo/suumo.py` → `python3 tools/build.py`）。`build.py --offline` は座標とスーパーをネットで調べない

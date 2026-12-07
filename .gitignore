@@ -3,3 +3,5 @@ tools/suumo/suumo_config.json
 tools/suumo/suumo_cache.json
 tools/suumo/suumo_result.txt
 __pycache__/
+tools/homes_cache.json
+*.tmp

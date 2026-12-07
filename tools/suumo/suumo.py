@@ -3,13 +3,11 @@
 """
 SUUMOで部屋さがしの候補を探すプログラム（iPhoneの a-Shell 用）  HH_SUUMO_SCRIPT
 
-  python3 suumo.py            … 探して、結果をコピーする（チャットに貼る用）
-  python3 suumo.py --upload   … 探して、結果をGitHubに送る（毎朝の自動更新で取り込まれる）
-  python3 suumo.py --check    … SUUMOが読めるかだけ確かめる（1ページだけ）
-
-  PC でリポジトリをクローンして動かすときは、リポジトリの一番上で
-  python3 tools/suumo/suumo.py
-  結果は data/suumo_candidates.json にも書き出す（git push で渡せる）
+  PC・サーバー（リポジトリのクローンの中）：
+    python3 tools/suumo/suumo.py          … 探して data/raw/suumo.json に書く（tools/run.sh が毎日これを使う）
+    python3 tools/suumo/suumo.py --check  … SUUMOが読めるかだけ確かめる（各路線1ページ）
+  iPhone（a-Shell）：
+    python3 suumo.py --upload   … 探して、結果を GitHub の data/raw/suumo.json に送る
 
 ・条件と候補駅は、サイトの data/conditions.json をそのまま使う
 ・駅の番号は tools/suumo/stations.json
@@ -30,7 +28,7 @@ import unicodedata
 from html.parser import HTMLParser
 from urllib import error, parse, request
 
-VERSION = "2026-12-07.2"
+VERSION = "2026-12-07.3"
 REPO = "mamoru1126/house_hunting"
 BRANCH = "master"
 RAW = os.environ.get("HH_RAW_BASE", "https://raw.githubusercontent.com/%s/%s/" % (REPO, BRANCH))
@@ -48,14 +46,14 @@ CACHE_FILE = os.path.join(HERE, "suumo_cache.json")
 CONFIG_FILE = os.path.join(HERE, "suumo_config.json")
 REPO_ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 IN_CLONE = os.path.isdir(os.path.join(REPO_ROOT, ".git")) and os.path.isdir(os.path.join(REPO_ROOT, "data"))
-CLONE_CANDIDATES = os.path.join(REPO_ROOT, "data", "suumo_candidates.json")
+CLONE_RAW = os.path.join(REPO_ROOT, "data", "raw", "suumo.json")
 
 WAIT = (2.5, 4.0)          # SUUMOへのアクセスの間隔（秒）
 if os.environ.get("HH_WAIT") is not None:
     WAIT = (float(os.environ["HH_WAIT"]), float(os.environ["HH_WAIT"]))
 MAX_PAGES = 15             # 1路線あたりの最大ページ数（1ページ50棟）
-MAX_DETAILS = 40           # 1回で詳しく見る部屋の最大数（残りは次回）
-CACHE_DAYS = 7
+MAX_DETAILS = 300          # 1回で詳しく見る部屋の最大数（残りは次回）
+CACHE_DAYS = 30
 
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 "
       "(KHTML, like Gecko) Version/17.5 Safari/605.1.15")
@@ -703,7 +701,7 @@ def parse_detail(html):
 
     eq_all = equipment or kv_get(kv, "設備", "部屋の特徴")
     if eq_all:
-        bath = "ok" if "浴室乾燥" in eq_all else "none"
+        bath = "ok" if re.search(r"浴室[^\s、,/・]{0,6}乾燥", nfkc(eq_all)) else "none"
     else:
         bath = None
 
@@ -838,7 +836,8 @@ def near_stations(building, crit):
 
 
 def room_fails(room, crit):
-    if crit["layouts"] and room["layout"] not in crit["layouts"]:
+    if crit["layouts"] and room["layout"] not in crit["layouts"] \
+            and re.sub(r"^(\d+)S", r"\1", room["layout"]) not in crit["layouts"]:
         return "間取り"
     if room["floor"] is None or room["floor"] < crit["minFloor"]:
         return "階"
@@ -910,8 +909,8 @@ def find_same(room, b, entries):
 
 
 def room_key(room, b):
-    return (addr_key(b["address"]) or name_key(b["name"]), room["floor"],
-            round(room["area"] or 0, 1), room["layout"])
+    """同じ部屋の重複掲載をまとめる鍵（間取りの表記は不動産屋でばらつくので使わない）"""
+    return (addr_key(b["address"]) or name_key(b["name"]), room["floor"], round(room["area"] or 0, 1))
 
 
 def jnc_id(url):
@@ -965,7 +964,7 @@ def copy_to_clipboard(path):
 
 
 def upload(payload, token):
-    url = API + "/repos/%s/contents/data/suumo_candidates.json" % REPO
+    url = API + "/repos/%s/contents/data/raw/suumo.json" % REPO
     headers = {"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json",
                "X-GitHub-Api-Version": "2022-11-28"}
     status, body = fetch(url + "?ref=" + BRANCH, headers=headers)
@@ -975,7 +974,7 @@ def upload(payload, token):
     elif status in (401, 403):
         return False, "トークンが使えへんかった（HTTP %s）。トークンの権限か期限を確認してな" % status
     text = json.dumps(payload, ensure_ascii=False, indent=1) + "\n"
-    data = {"message": "SUUMOの候補を更新（iPhoneから %d件）" % len(payload["candidates"]),
+    data = {"message": "SUUMOの結果を更新（%d室）" % len(payload["rooms"]),
             "content": base64.b64encode(text.encode("utf-8")).decode("ascii"),
             "branch": BRANCH}
     if sha:
@@ -1039,9 +1038,17 @@ def run(args):
     say("")
     say("① 条件と駅の番号を読み込み中…")
     try:
-        cond = fetch_json(RAW + "data/conditions.json")
-        site = fetch_json(RAW + "data/properties.json")
-        st = fetch_json(RAW + "tools/suumo/stations.json")
+        if IN_CLONE:
+            # クローンの中では手元のファイルを使う（git pull で最新にしておく）
+            cond = load_json_file(os.path.join(REPO_ROOT, "data", "conditions.json"), None)
+            site = load_json_file(os.path.join(REPO_ROOT, "data", "properties.json"), {})
+            st = load_json_file(os.path.join(HERE, "stations.json"), None)
+            if cond is None or st is None:
+                raise SystemExit("data/conditions.json か tools/suumo/stations.json が読めへん")
+        else:
+            cond = fetch_json(RAW + "data/conditions.json")
+            site = fetch_json(RAW + "data/properties.json")
+            st = fetch_json(RAW + "tools/suumo/stations.json")
     except SystemExit:
         raise
     except Exception as e:
@@ -1130,20 +1137,18 @@ def run(args):
             page += 1
 
     entries = site_entries(site)
-    candidates = []
-    for k, v in seen_rooms.items():
+    matched = sorted(seen_rooms.values(), key=lambda v: (v["b"]["near"][0]["walk"], v["room"]["rent"] + v["room"]["fee"]))
+    new_rooms = []
+    for v in matched:
         same = find_same(v["room"], v["b"], entries)
         if same:
             stats["onSite"] += 1
-            on_site.append("%s（%s）" % (same["label"], same["src"]))
             continue
-        candidates.append(v)
-    candidates.sort(key=lambda v: (v["b"]["near"][0]["walk"], v["room"]["rent"] + v["room"]["fee"]))
+        new_rooms.append(v)
 
     say("")
     say("   SUUMOで条件に合った部屋：%d室（同じ部屋が何度も出てきた分 %d件はまとめた）" % (len(seen_rooms), stats["sameInSuumo"]))
-    say("   そのうちサイトに載っている部屋：%d室 → 外した" % stats["onSite"])
-    say("   新しい部屋：%d室" % len(candidates))
+    say("   そのうち、いまサイトに載っている部屋：%d室／まだ載っていない部屋：%d室" % (stats["onSite"], len(new_rooms)))
     if check:
         say("")
         say("確認だけで終わり。上の「建物○棟／部屋○室」が0でなければ読めてる。")
@@ -1153,47 +1158,48 @@ def run(args):
         say("SUUMOの検索がうまくいかへんかった：")
         for p in problems:
             say("   ・" + p)
-        say("この画面をスクショしてClaudeに送ってな（結果は保存もコピーもしてない）。")
-        return
+        say("この画面をClaudeに送ってな（結果は保存もコピーもしてない）。")
+        sys.exit(2)
 
+    # 詳しいページ：まだ見ていない部屋を、サイトに載っていない部屋から先に確認する（覚えておいて次回は読まない）
     cache = load_json_file(CACHE_FILE, {})
     now = time.time()
     cache = dict((k, v) for k, v in cache.items() if now - v.get("_at", 0) < CACHE_DAYS * 86400)
-    if candidates and not skip_detail:
-        todo = [v for v in candidates if jnc_id(v["room"]["url"]) not in cache]
+    if matched and not skip_detail:
+        order = new_rooms + [v for v in matched if v not in new_rooms]
+        todo = [v for v in order if v["room"]["url"] and jnc_id(v["room"]["url"]) not in cache]
         say("")
-        say("③ 新しい部屋の詳しいページを確認中…（%d室、確認済み %d室）"
-            % (min(len(todo), MAX_DETAILS), len(candidates) - len(todo)))
+        say("③ 詳しいページを確認中…（%d室。確認済みの %d室は読まない）"
+            % (min(len(todo), MAX_DETAILS), len(matched) - len(todo)))
         for i, v in enumerate(todo[:MAX_DETAILS]):
             url = v["room"]["url"]
-            if not url:
-                continue
             try:
                 html = suumo_get(url)
             except Blocked as e:
                 say("   止まった：%s。詳しいページの確認はここまでにして、結果をまとめる" % e)
+                problems.append("詳しいページの確認が途中で止まった")
                 break
+            label = v["b"]["name"][:18]
             if html is None:
                 say("   %d/%d %s %s階 → 読めへんかった（掲載が終わったかも）"
-                    % (i + 1, min(len(todo), MAX_DETAILS), v["b"]["name"][:18], v["room"]["floor"]))
+                    % (i + 1, min(len(todo), MAX_DETAILS), label, v["room"]["floor"]))
                 continue
             d = parse_detail(html)
             d["_at"] = now
             cache[jnc_id(url)] = d
-            save_json_file(CACHE_FILE, cache)
-            label = v["b"]["name"][:18]
+            if (i + 1) % 10 == 0:
+                save_json_file(CACHE_FILE, cache)
             bath = {"ok": "浴乾あり", "none": "浴乾の記載なし", None: "浴乾？"}[d.get("bathDryer")]
             say("   %d/%d %s %s階 → %s" % (i + 1, min(len(todo), MAX_DETAILS), label, v["room"]["floor"], bath))
         if len(todo) > MAX_DETAILS:
             say("   ※ 残り%d室は次回に確認する" % (len(todo) - MAX_DETAILS))
         save_json_file(CACHE_FILE, cache)
 
-    out = []
-    for v in candidates:
+    def record(v):
         r, b = v["room"], v["b"]
         d = dict(cache.get(jnc_id(r["url"]), {}))
         d.pop("_at", None)
-        out.append({
+        return {
             "id": jnc_id(r["url"]),
             "url": r["url"],
             "name": b["name"],
@@ -1205,55 +1211,63 @@ def run(args):
             "layout": r["layout"], "area": r["area"], "floor": r["floor"], "floors": b["floors"],
             "age": b["ageText"],
             "detail": d,
-        })
+        }
 
+    rooms = [record(v) for v in matched]
     payload = {
-        "v": 1,
+        "source": "SUUMO",
         "tool": "tools/suumo/suumo.py " + VERSION,
-        "generatedAt": datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%S+09:00"),
+        "fetchedAt": datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%S+09:00"),
         "criteria": crit,
         "stationsSearched": [s for s in crit["stations"] if s not in missing],
-        "stats": {"matched": len(seen_rooms), "sameInSuumo": stats["sameInSuumo"],
-                  "onSite": stats["onSite"], "new": len(out)},
         "problems": problems,
-        "candidates": out,
+        "rooms": rooms,
     }
 
     say("")
     say("④ 結果")
     if problems:
         say("   ※ 一部うまく読めへんかった：%s" % "／".join(problems))
-    if not out:
-        say("   新しい部屋はなかった。")
-    for c in out:
+    new_ids = set(jnc_id(v["room"]["url"]) for v in new_rooms)
+    shown = [c for c in rooms if c["id"] in new_ids]
+    if not shown:
+        say("   サイトにまだ載っていない部屋はなかった。")
+    for c in shown[:40]:
         d = c["detail"]
         bath = {"ok": "浴乾あり", "none": "浴乾なし", None: "浴乾？"}[d.get("bathDryer")]
         n = c["near"][0]
         say("・%s %s階（%s %s㎡）%s 徒歩%d分 %s込み %s"
             % (c["name"][:22], c["floor"], c["layout"], c["area"], n["station"], n["walk"],
                money(c["rent"] + c["fee"]), bath))
+    if len(shown) > 40:
+        say("   …ほか%d室" % (len(shown) - 40))
 
-    header = "【SUUMOの候補】%s 新しい部屋%d室\n" % (payload["generatedAt"][:10], len(out))
-    with open(RESULT_FILE, "w", encoding="utf-8") as f:
-        f.write(header)
-        f.write(json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
-        f.write("\n")
-
+    text = json.dumps(payload, ensure_ascii=False, indent=1) + "\n"
     say("")
     if IN_CLONE and not want_upload:
-        with open(CLONE_CANDIDATES, "w", encoding="utf-8") as f:
-            json.dump(payload, f, ensure_ascii=False, indent=1)
-            f.write("\n")
-        copied = copy_to_clipboard(RESULT_FILE)
-        say("結果を data/suumo_candidates.json に書き出した%s。" % ("（クリップボードにもコピーした）" if copied else ""))
-        say("サイトに入れるには、どちらかをしてな。")
-        say("  A) チャットに貼り付けて送る%s" % ("" if copied else "（中身は tools/suumo/suumo_result.txt）"))
-        say("  B) 次のコマンドで送ってから、チャットで「SUUMO取り込んで」（毎朝の自動更新でも入る）")
-        say("")
-        say("git add data/suumo_candidates.json")
-        say('git commit -m "SUUMOの候補を更新"')
-        say("git push")
+        # 今回読めなかった駅の、前回までの手入力データは残す
+        old = load_json_file(CLONE_RAW, {})
+        done = payload["stationsSearched"]
+        payload["legacy"] = [p for p in old.get("legacy") or []
+                             if not any(n.get("station") in done for n in p.get("near") or [])]
+        payload["legacyExcluded"] = [x for x in old.get("legacyExcluded") or []
+                                     if not any(nfkc(x.get("summary", "")).startswith(st + " ") for st in done)]
+        text = json.dumps(payload, ensure_ascii=False, indent=1) + "\n"
+        os.makedirs(os.path.dirname(CLONE_RAW), exist_ok=True)
+        with open(CLONE_RAW + ".tmp", "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(CLONE_RAW + ".tmp", CLONE_RAW)
+        say("data/raw/suumo.json に書き出した（%d室）。" % len(rooms))
+        if not os.environ.get("HH_QUIET_HINT"):
+            say("サイトに反映するときは、リポジトリの一番上で次を1行ずつ実行してな（サーバーの自動更新ならこれも自動）。")
+            say("")
+            say("python3 tools/build.py")
+            say("git add data")
+            say('git commit -m "SUUMOの結果を反映"')
+            say("git push")
         return
+    with open(RESULT_FILE, "w", encoding="utf-8") as f:
+        f.write(text)
     if want_upload:
         cfg = load_json_file(CONFIG_FILE, {})
         token = cfg.get("github_token")
@@ -1266,16 +1280,13 @@ def run(args):
         if token:
             ok, msg = upload(payload, token)
             if ok:
-                say("GitHubに送った。毎朝の自動更新でサイトに反映される（すぐ反映したいときはチャットで「SUUMO取り込んで」）。")
+                say("GitHubに送った。次の自動更新でサイトに反映される。")
                 return
             say(msg)
-    if copy_to_clipboard(RESULT_FILE):
-        say("結果をコピーした。Claudeのチャットに貼り付けて送ってな。")
-    else:
-        say("結果は %s に保存した。" % os.path.basename(RESULT_FILE))
-        say("次のコマンドでコピーして、Claudeのチャットに貼り付けてな。")
-        say("")
-        say("pbcopy < %s" % os.path.basename(RESULT_FILE))
+    say("結果は %s に保存した（%d室）。" % (os.path.basename(RESULT_FILE), len(rooms)))
+    say("サイトに入れるには、次のコマンドでGitHubに送ってな。")
+    say("")
+    say("python3 suumo.py --upload")
 
 
 def main():
@@ -1287,10 +1298,12 @@ def main():
         run(args)
     except Blocked as e:
         say("")
-        say("止まった：%s。" % e)
+        say("止まった：%s。（data/raw/suumo.json は書き換えてない）" % e)
         say("しばらく（数時間）あけてから、もう一度動かしてな。何度も続くようなら教えて。")
+        sys.exit(2)
     except KeyboardInterrupt:
         say("\n途中で止めた。")
+        sys.exit(130)
 
 
 if __name__ == "__main__":

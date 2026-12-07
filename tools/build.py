@@ -18,6 +18,7 @@
 import json
 import math
 import os
+import re
 import sys
 import time
 from urllib import parse, request
@@ -144,7 +145,8 @@ def main():
             drop(p, "広さが間取りに合わない掲載（掲載ミスらしい）")
             continue
         if not p.get("_legacy"):
-            if lim["layouts"] and p["layout"] not in lim["layouts"]:
+            if lim["layouts"] and p["layout"] not in lim["layouts"] \
+                    and re.sub(r"^(\d+)S", r"\1", p["layout"]) not in lim["layouts"]:
                 drop(p, "間取り")
                 continue
             if p["floor"] < lim["minFloor"]:

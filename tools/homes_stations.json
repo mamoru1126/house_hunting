@@ -1,0 +1,17 @@
+{
+  "note": "LIFULL HOME'S の駅ページ（https://www.homes.co.jp/chintai/osaka/<slug>/list/）。条件ページで駅を足したら、ここに足す（HOME'Sでその駅の賃貸一覧を開いたURLの osaka/ の後ろ）",
+  "pref": "osaka",
+  "madori": { "2DK": "23", "2LDK": "25", "3DK": "33", "3LDK": "35" },
+  "madoriNote": "間取りの番号は 2026-12-07 に一覧の件数と表示で確認したもの。ほかの間取りを足したら番号の確認が要る（わからない間取りがあるときは間取りで絞らずに探す）",
+  "stations": {
+    "本町": "hommachi_06477-st",
+    "堺筋本町": "sakaisujihommachi_06523-st",
+    "谷町四丁目": "tanimachiyonchome_06498-st",
+    "森ノ宮": "morinomiya_02455-st",
+    "天満橋": "temmabashi_06020-st",
+    "北浜": "kitahama_06019-st",
+    "京橋": "kyobashi_02457-st",
+    "淀屋橋": "yodoyabashi_06018-st",
+    "関目": "sekime_06022-st"
+  }
+}
