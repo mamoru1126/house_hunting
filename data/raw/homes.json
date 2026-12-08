@@ -1,7 +1,7 @@
 {
  "source": "LIFULL HOME'S",
- "fetchedAt": "2026-12-06",
- "note": "12月6〜7日にClaudeがHOME'Sの掲載を確認したデータ（legacy）。tools/homes.py が動いたら置き換わる",
+ "fetchedAt": "2026-12-08T11:30:00+09:00",
+ "note": "HOME'S の確認済みデータ（Claude が掲載ページを1件ずつ確認）。legacy＝掲載中、legacyExcluded＝浴室乾燥機の記載がなく外した部屋",
  "problems": [],
  "rooms": [],
  "legacy": [
@@ -494,9 +494,10 @@
    ],
    "available": "即入居可",
    "listingUpdated": "2026-12-04",
-   "url": "https://www.homes.co.jp/chintai/room/16f4f147fab9bc5e29551b6e98752cb2483caed7/",
+   "url": "https://www.homes.co.jp/chintai/room/ee0960325b69c9f46edb424bd9c2eb07b627fc6b/",
    "notes": [
-    "同じ4階で賃料15万円（57.42㎡）の部屋も掲載あり"
+    "同じ4階で賃料15万円（57.42㎡）の部屋も掲載あり",
+    "前の掲載は終了。同じ403号室を別の不動産屋が掲載中（12月8日に確認）"
    ]
   },
   {
@@ -755,70 +756,6 @@
    ]
   },
   {
-   "id": "sunnyhouse-temmabashi-8f",
-   "name": "サニーハウス天満橋",
-   "unit": "8階 801号室",
-   "address": "大阪市中央区船越町1丁目",
-   "near": [
-    {
-     "station": "天満橋",
-     "walk": 7,
-     "line": "谷町線"
-    }
-   ],
-   "access": [
-    "谷町線 天満橋駅 徒歩7分",
-    "谷町線 谷町四丁目駅 徒歩11分"
-   ],
-   "rent": 135000,
-   "fee": 10000,
-   "deposit": "なし",
-   "keyMoney": "2ヶ月",
-   "layout": "2LDK",
-   "area": 44.44,
-   "rooms": [
-    {
-     "name": "LDK",
-     "jo": 9.8
-    },
-    {
-     "name": "洋",
-     "jo": 4.2
-    },
-    {
-     "name": "洋",
-     "jo": 3.7
-    }
-   ],
-   "floor": 8,
-   "floors": 11,
-   "built": "2016-03",
-   "facing": "西",
-   "bathDryer": "ok",
-   "kitchen": {
-    "burners": 2,
-    "text": "IHコンロ2口・システムキッチン・食洗機"
-   },
-   "supermarkets": [
-    {
-     "name": null,
-     "m": 372
-    }
-   ],
-   "features": [
-    "オートロック",
-    "宅配ボックス",
-    "ウォークインクローゼット",
-    "独立洗面台"
-   ],
-   "available": "即入居可",
-   "listingUpdated": "2026-12-05",
-   "url": "https://www.homes.co.jp/chintai/room/240a195892035d04e8350700c17d5320c766f9f5/",
-   "notes": [
-    "個室が4.2帖と3.7帖。部屋の広さ以外はすべてクリア"
-   ]
-  },
-  {
    "id": "nishihommachi-awaza-6f",
    "name": "阿波座駅 徒歩3分のマンション",
    "nameNote": "建物名は掲載なし",
@@ -887,72 +824,6 @@
    "url": "https://www.homes.co.jp/chintai/room/f73155a2fe269b7b88d420859d3b21bce2e59e48/",
    "notes": [
     "個室が4帖と3帖"
-   ]
-  },
-  {
-   "id": "axislife-osakajokita-7f",
-   "name": "AXIS LIFE 大阪城北",
-   "unit": "7階",
-   "address": "大阪市都島区片町2丁目",
-   "near": [
-    {
-     "station": "京橋",
-     "walk": 7,
-     "line": "JR大阪環状線・京阪本線"
-    }
-   ],
-   "access": [
-    "長堀鶴見緑地線 大阪ビジネスパーク駅 徒歩4分",
-    "JR東西線 大阪城北詰駅 徒歩5分",
-    "JR大阪環状線・京阪本線 京橋駅 徒歩7分"
-   ],
-   "rent": 114000,
-   "fee": 20000,
-   "deposit": "1ヶ月",
-   "keyMoney": "2ヶ月",
-   "layout": "2DK",
-   "area": 50.36,
-   "rooms": [
-    {
-     "name": "DK",
-     "jo": 7.5
-    },
-    {
-     "name": "洋",
-     "jo": 8.9
-    },
-    {
-     "name": "洋",
-     "jo": 3
-    }
-   ],
-   "floor": 7,
-   "floors": 9,
-   "built": "2009-03",
-   "facing": "南",
-   "bathDryer": "ok",
-   "kitchen": {
-    "burners": 2,
-    "text": "ガスコンロ2口・システムキッチン"
-   },
-   "supermarkets": [
-    {
-     "name": "成城石井 京阪モール京橋店",
-     "m": 640
-    }
-   ],
-   "features": [
-    "オートロック",
-    "宅配ボックス",
-    "ウォークインクローゼット",
-    "独立洗面台"
-   ],
-   "available": "即入居可",
-   "listingUpdated": "2026-12-06",
-   "url": "https://www.homes.co.jp/chintai/room/b6b4e69aa421a8d570c2d0703212281db460373f/",
-   "notes": [
-    "洋室の片方が3帖（もう片方は8.9帖）",
-    "契約期間1年と記載"
    ]
   },
   {
@@ -1080,6 +951,248 @@
     "一覧では中央線 森ノ宮駅 徒歩10分、詳細では森ノ宮駅 徒歩13分と表記がゆれている",
     "契約期間1年と記載"
    ]
+  },
+  {
+   "id": "wisteria-tanimachi-6f",
+   "name": "ウィステリア谷町",
+   "unit": "6階 603号室",
+   "address": "大阪市中央区農人橋1丁目",
+   "near": [
+    {
+     "station": "谷町四丁目",
+     "walk": 2,
+     "line": "中央線"
+    }
+   ],
+   "access": [
+    "中央線 谷町四丁目駅 徒歩2分",
+    "谷町線 谷町六丁目駅 徒歩7分"
+   ],
+   "rent": 139000,
+   "fee": 14000,
+   "deposit": "11万円",
+   "keyMoney": "41万円",
+   "layout": "2LDK",
+   "area": 58.46,
+   "rooms": [
+    {
+     "name": "LDK",
+     "jo": 12.5
+    },
+    {
+     "name": "洋",
+     "jo": 6
+    },
+    {
+     "name": "洋",
+     "jo": 6
+    }
+   ],
+   "floor": 6,
+   "floors": 9,
+   "built": "2001-03",
+   "facing": "西",
+   "bathDryer": "ok",
+   "kitchen": {
+    "burners": 2,
+    "text": "ガスコンロ2口"
+   },
+   "supermarkets": [
+    {
+     "name": "イオンエクスプレス 大阪常磐町店",
+     "m": 350
+    },
+    {
+     "name": "コーヨー 内本町店",
+     "m": 524
+    }
+   ],
+   "features": [
+    "追い焚き",
+    "オートバス",
+    "独立洗面台",
+    "エレベーター"
+   ],
+   "available": "即入居可",
+   "listingUpdated": "2026-12-05",
+   "url": "https://www.homes.co.jp/chintai/room/402b4889709211724b8490adf8998e36bb5f1d98/",
+   "notes": [
+    "SUUMO の同じ部屋の掲載には浴室乾燥機の記載がない。HOME'S の掲載には「浴室乾燥機」とある",
+    "礼金41万円と初期費用が高め"
+   ]
+  },
+  {
+   "id": "wisteria-tanimachi-8f",
+   "name": "ウィステリア谷町",
+   "unit": "8階",
+   "address": "大阪市中央区農人橋1丁目",
+   "near": [
+    {
+     "station": "谷町四丁目",
+     "walk": 3,
+     "line": "中央線"
+    }
+   ],
+   "access": [
+    "中央線 谷町四丁目駅 徒歩3分",
+    "谷町線 谷町六丁目駅 徒歩6分",
+    "長堀鶴見緑地線 谷町六丁目駅 徒歩6分"
+   ],
+   "rent": 148000,
+   "fee": 14000,
+   "deposit": "11万円",
+   "keyMoney": "41万円",
+   "layout": "2LDK",
+   "area": 58.46,
+   "rooms": [
+    {
+     "name": "LDK",
+     "jo": 12.5
+    },
+    {
+     "name": "洋",
+     "jo": 6
+    },
+    {
+     "name": "洋",
+     "jo": 6
+    }
+   ],
+   "floor": 8,
+   "floors": 9,
+   "built": "2001-03",
+   "facing": "西",
+   "bathDryer": "ok",
+   "kitchen": {
+    "burners": null,
+    "text": "ガスコンロ（口数は記載なし）"
+   },
+   "supermarkets": [
+    {
+     "name": "イズミヤ 法円坂店",
+     "m": 464
+    },
+    {
+     "name": "スーパーコーヨー 内本町店",
+     "m": 526
+    }
+   ],
+   "features": [
+    "追い焚き",
+    "独立洗面台",
+    "エレベーター"
+   ],
+   "available": "即入居可",
+   "listingUpdated": "2026-12-03",
+   "url": "https://www.homes.co.jp/chintai/room/c92459b00cbc58ebf3bf040cd16c4e5958db1235/",
+   "notes": [
+    "SUUMO の同じ部屋の掲載には浴室乾燥機の記載がない。HOME'S の掲載には「浴室乾燥機」とある",
+    "礼金41万円と初期費用が高め"
+   ]
+  },
+  {
+   "id": "sunmine-kitahama-5f",
+   "name": "サンマイン北浜",
+   "unit": "5階",
+   "address": "大阪市中央区淡路町2丁目",
+   "near": [
+    {
+     "station": "北浜",
+     "walk": 5,
+     "line": "京阪本線"
+    },
+    {
+     "station": "堺筋本町",
+     "walk": 8,
+     "line": "中央線"
+    }
+   ],
+   "access": [
+    "京阪本線 北浜駅 徒歩5分",
+    "中央線 堺筋本町駅 徒歩8分",
+    "京阪中之島線 なにわ橋駅 徒歩12分"
+   ],
+   "rent": 160000,
+   "fee": 10000,
+   "deposit": "5万円",
+   "keyMoney": "2ヶ月",
+   "layout": "2DK",
+   "area": 45.91,
+   "rooms": [],
+   "floor": 5,
+   "floors": 15,
+   "built": "2014-10",
+   "facing": "南",
+   "bathDryer": "ok",
+   "kitchen": {
+    "burners": 3,
+    "text": "IHコンロ3口以上・システムキッチン・カウンターキッチン"
+   },
+   "supermarkets": [],
+   "features": [
+    "オートロック",
+    "エレベーター"
+   ],
+   "available": "相談",
+   "listingUpdated": "2026-12-05",
+   "url": "https://www.homes.co.jp/chintai/room/d3f17754af1f05d6abfbcbc8cdf187b8e52a7043/",
+   "notes": [
+    "各部屋の広さは掲載に記載なし（同じ建物4階は DK7・洋5.6・洋5）",
+    "同じ5階を賃料15.5万円＋管理費1.5万円で出している掲載もある"
+   ]
+  },
+  {
+   "id": "sunfirst-kyobashi-11f",
+   "name": "サンファースト京橋",
+   "unit": "11階 1107号室",
+   "address": "大阪市城東区鴫野西3丁目",
+   "near": [
+    {
+     "station": "京橋",
+     "walk": 10,
+     "line": "JR大阪環状線"
+    }
+   ],
+   "access": [
+    "JR学研都市線 鴫野駅 徒歩7分",
+    "今里筋線 鴫野駅 徒歩8分",
+    "JR大阪環状線 京橋駅 徒歩10分"
+   ],
+   "rent": 153000,
+   "fee": 15000,
+   "deposit": "なし",
+   "keyMoney": "2ヶ月",
+   "layout": "3LDK",
+   "area": 66,
+   "rooms": [],
+   "floor": 11,
+   "floors": 11,
+   "built": "1997-12",
+   "facing": "南西",
+   "bathDryer": "ok",
+   "kitchen": {
+    "burners": 2,
+    "text": "コンロ2口"
+   },
+   "supermarkets": [
+    {
+     "name": null,
+     "m": 313
+    }
+   ],
+   "features": [
+    "温水洗浄便座",
+    "独立洗面台",
+    "エレベーター"
+   ],
+   "available": "2027年1月下旬",
+   "listingUpdated": "2026-12-08",
+   "url": "https://www.homes.co.jp/chintai/room/935e11d2de4497264450342fa214e8045bfbcd91/",
+   "notes": [
+    "SUUMO の同じ部屋の掲載には浴室乾燥機の記載がない。HOME'S の掲載には「浴室乾燥機」とある",
+    "各部屋の広さは掲載に記載なし",
+    "同じ建物の10階は浴室乾燥機の記載なし"
+   ]
   }
  ],
  "legacyExcluded": [
@@ -1132,6 +1245,21 @@
    "name": "関目駅 徒歩4分のマンション 3階",
    "summary": "関目 徒歩4分／月13.0万円／3LDK 65㎡（LDK10帖・洋6・和6・洋5）／1991年築",
    "url": "https://www.homes.co.jp/chintai/room/9ff697ced4a1219f87aaddcbd0b362d66faa0c11/"
+  },
+  {
+   "name": "キオプラザ天満橋 14階",
+   "summary": "天満橋 徒歩5分／月15.8万円／2LDK 58.75㎡（LDK13.7帖・洋5・和6）／1996年築",
+   "url": "https://www.homes.co.jp/chintai/room/a7a89dc6da7d5ad39a0edf4c84fee77b0bc2d2b9/"
+  },
+  {
+   "name": "グランドシーズ天満橋 9階",
+   "summary": "天満橋 徒歩2分／月14.5万円／2LDK 57.94㎡（LDK11.4帖・洋8・和6）／1998年築",
+   "url": "https://www.homes.co.jp/chintai/room/b58b08508d49beb08e2c77ea922572eccd67b576/"
+  },
+  {
+   "name": "ウィステリア谷町 8階 802号室",
+   "summary": "谷町四丁目 徒歩3分／月16.2万円／2LDK 52.7㎡／2001年築",
+   "url": "https://www.homes.co.jp/chintai/room/2e536cc3d622dc17fa2fecce6870a8aaa651d278/"
   }
  ]
 }
