@@ -1,6 +1,6 @@
 {
  "source": "LIFULL HOME'S",
- "fetchedAt": "2026-12-08T11:30:00+09:00",
+ "fetchedAt": "2026-12-08T11:50:00+09:00",
  "note": "HOME'S の確認済みデータ（Claude が掲載ページを1件ずつ確認）。legacy＝掲載中、legacyExcluded＝浴室乾燥機の記載がなく外した部屋",
  "problems": [],
  "rooms": [],
@@ -1260,6 +1260,11 @@
    "name": "ウィステリア谷町 8階 802号室",
    "summary": "谷町四丁目 徒歩3分／月16.2万円／2LDK 52.7㎡／2001年築",
    "url": "https://www.homes.co.jp/chintai/room/2e536cc3d622dc17fa2fecce6870a8aaa651d278/"
+  },
+  {
+   "name": "フォレスタ高殿 7階 701号室",
+   "summary": "関目 徒歩10分（野江内代 5分）／月14.2万円／3LDK 66㎡（LDK12帖・洋4.5・洋6・和6）／2002年築",
+   "url": "https://www.homes.co.jp/chintai/room/a9d38a3add3dbbc7df6f3d59c5d5eafd6a85cd3b/"
   }
  ]
 }
