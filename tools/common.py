@@ -427,3 +427,20 @@ def dump_places(places):
 
 def today_jst():
     return (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).date()
+
+
+# ---------------------------------------------------------------- スーパーのチェーン（assets/map.js の CHAINS と同じにする）
+
+SUPER_CHAINS = [
+    "ライフ", "万代", "コノミヤ", "イオン", "マックスバリュ", "ダイエー", "グルメシティ", "フーディアム",
+    "フレスコ", "業務スーパー", "成城石井", "KOHYO", "コーヨー", "光洋", "阪急オアシス", "関西スーパー",
+    "スーパー玉出", "イズミヤ", "デイリーカナート", "ピーコック", "平和堂", "サンディ", "ラ・ムー",
+    "西友", "オーケー", "ロピア", "トップワールド", "生鮮館なかやま", "サボイ", "食品館アプロ", "スーパーサンコー",
+    "まいばすけっと", "デイリーマート", "MaxValu", "AEON", "LIFE",
+]
+
+
+def is_chain(name):
+    n = nfkc(name or "")
+    return any(nfkc(c) in n for c in SUPER_CHAINS)
+

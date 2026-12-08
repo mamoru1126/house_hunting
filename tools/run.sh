@@ -59,6 +59,11 @@ else
   log "SUUMO：失敗（前回のデータのまま）"
 fi
 
+# 地図データ（OpenStreetMap）のスーパー：6日以上たっていれば取り直す（週1回、1リクエスト）
+if ! "$PY" tools/osm_supermarkets.py; then
+  log "地図データのスーパー：取れへんかった（前回のまま）"
+fi
+
 if ! "$PY" tools/build.py; then
   log "サイトのデータづくりに失敗したので、今回の変更は捨てて中止"
   git checkout -- data

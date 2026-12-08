@@ -432,8 +432,8 @@
 
       renderStations();
 
-      var listedNames = (p.supermarkets || []).filter(function (s) { return !s.extra; }).map(function (s) { return s.name; }).filter(Boolean);
-      var listedText = (p.supermarkets || []).filter(function (s) { return s.m != null && !s.extra; }).map(function (s) {
+      var listedNames = (p.supermarkets || []).filter(function (s) { return !s.extra && !s.map; }).map(function (s) { return s.name; }).filter(Boolean);
+      var listedText = (p.supermarkets || []).filter(function (s) { return s.m != null && !s.extra && !s.map; }).map(function (s) {
         return (s.name || '店名の記載なし') + ' ' + s.m + 'm';
       });
       els.listingSuper.textContent = listedText.length

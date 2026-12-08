@@ -34,7 +34,8 @@ PROPS = os.path.join(DATA, "properties.json")
 PLACES = os.path.join(DATA, "places.json")
 COND = os.path.join(DATA, "conditions.json")
 STATUS = os.path.join(DATA, "status.json")
-SUPER_CACHE = os.path.join(RAW, "osm_supermarkets.json")
+OSM_STORES = os.path.join(RAW, "osm_supermarkets_area.json")   # tools/osm_supermarkets.py が作る
+MAP_RANGE = 1000   # 地図データのスーパーを足す距離（道のりの目安）
 EXTRA_STORES = os.path.join(DATA, "extra_stores.json")
 MANUAL = os.path.join(DATA, "manual.json")
 EXTRA_RANGE = 1000   # この距離（道のりの目安）までの例外の買い物先を足す
@@ -84,34 +85,6 @@ def dist_m(a, b):
     return 2 * r * math.asin(math.sqrt(h))
 
 
-OVERPASS = ("https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter")
-
-
-def nearest_supermarket(lat, lng, cache, offline=False):
-    key = "%.4f,%.4f" % (lat, lng)
-    if key in cache:
-        return cache[key]
-    if offline:
-        return None
-    q = '[out:json][timeout:20];nwr(around:900,%f,%f)["shop"="supermarket"];out center tags;' % (lat, lng)
-    for base in OVERPASS:
-        try:
-            res = get_json(base + "?data=" + parse.quote(q), timeout=30)
-        except Exception:
-            continue
-        best = None
-        for el in res.get("elements") or []:
-            c = el.get("center") or el
-            if "lat" not in c:
-                continue
-            d = dist_m((lat, lng), (c["lat"], c["lon"]))
-            name = (el.get("tags") or {}).get("name")
-            if best is None or d < best["m"]:
-                best = {"name": name, "m": int(round(d / 10.0) * 10)}
-        cache[key] = best or {"name": None, "m": None}
-        time.sleep(1)
-        return cache[key]
-    return None
 
 
 # ---------------------------------------------------------------- 本体
@@ -287,18 +260,27 @@ def main():
                 by_area[C.addr_key(p["address"])] = loc
                 continue
         no_coords.append(p)
-    super_cache = load(SUPER_CACHE, {})
+    # 地図データ（OpenStreetMap）のチェーンのスーパー：丁目の中心からの直線距離×1.2を道のりの目安として、
+    # 掲載にスーパーの距離がない物件や、掲載より近い店があるときに足す（地図ページの「チェーン店のみ」と同じ一覧）
+    osm = load(OSM_STORES, {}) or {}
+    chain_stores = [s for s in osm.get("stores") or [] if C.is_chain(s.get("name")) or C.is_chain(s.get("brand"))]
     supers_added = 0
-    if True:
-        for p in props:
-            if p.get("supermarkets") or p["id"] not in new_places:
-                continue
-            loc = new_places[p["id"]]
-            s = nearest_supermarket(loc["lat"], loc["lng"], super_cache, offline)
-            if s and s.get("m") is not None:
-                p["supermarkets"] = [{"name": s.get("name"), "m": s["m"]}]
-                p["supermarketNote"] = "スーパーの距離は地図データ（OpenStreetMap）で丁目の中心から測った目安"
-                supers_added += 1
+    for p in props:
+        loc = new_places.get(p["id"])
+        if not loc or not chain_stores:
+            continue
+        best = None
+        for st in chain_stores:
+            m = int(round(dist_m((loc["lat"], loc["lng"]), (st["lat"], st["lng"])) * 1.2 / 10.0) * 10)
+            if m <= MAP_RANGE and (best is None or m < best["m"]):
+                best = {"name": st["name"], "m": m, "map": True}
+        if not best:
+            continue
+        listed = [s.get("m") for s in p.get("supermarkets") or [] if s.get("m") is not None]
+        if listed and min(listed) <= best["m"]:
+            continue
+        p["supermarkets"] = (p.get("supermarkets") or []) + [best]
+        supers_added += 1
 
     # 例外の買い物先（キューズモールなど）：丁目の中心からの直線距離×1.2を道のりの目安として足す
     extras = (load(EXTRA_STORES, {}) or {}).get("stores") or []
@@ -348,7 +330,9 @@ def main():
     if extra_added:
         say("  例外の買い物先（data/extra_stores.json）を足した部屋：%d室" % extra_added)
     if supers_added:
-        say("  地図データからスーパーを補った部屋：%d室" % supers_added)
+        say("  地図データ（OpenStreetMap）のスーパーを足した部屋：%d室（%d店から）" % (supers_added, len(chain_stores)))
+    elif not chain_stores:
+        say("  ※ 地図データのスーパーがまだない（python3 tools/osm_supermarkets.py で取ってくる）")
     for p in no_coords:
         say("  ! 座標が取れなかった：%s %s（%s）" % (p["id"], p["address"], p["name"]))
 
@@ -362,10 +346,6 @@ def main():
     with open(STATUS, "w", encoding="utf-8") as f:
         json.dump(status, f, ensure_ascii=False, indent=1)
         f.write("\n")
-    if super_cache:
-        os.makedirs(RAW, exist_ok=True)
-        with open(SUPER_CACHE, "w", encoding="utf-8") as f:
-            json.dump(super_cache, f, ensure_ascii=False, indent=0)
 
 
 if __name__ == "__main__":

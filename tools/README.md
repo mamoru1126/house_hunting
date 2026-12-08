@@ -9,6 +9,7 @@
 | 1 | `tools/homes.py` | HOME'S を候補駅ごとに検索し、条件に合う部屋の部屋ページを読む | `data/raw/homes.json` |
 | 2 | `tools/suumo/suumo.py` | SUUMO を路線ごとに検索し、条件に合う部屋の詳しいページを読む | `data/raw/suumo.json` |
 | 3 | `tools/build.py` | 2つをまとめて、同じ部屋は1件にする（HOME'S を優先）。浴室乾燥機の記載で一覧・外した物件・確認待ちに分け、座標を足す | `data/properties.json`・`data/places.json`・`data/status.json` |
+| ― | `tools/osm_supermarkets.py` | 地図データ（OpenStreetMap）から候補駅のあたりのスーパーをまとめて取る（週1回、1リクエスト）。`build.py` が物件ごとに一番近いチェーンのスーパーを足す | `data/raw/osm_supermarkets_area.json` |
 | 4 | `tools/run.sh` | 2・3を順に動かし（1 は手で動かすときだけ）、変わっていればコミットして push | — |
 
 - 探す条件は `data/conditions.json`（サイトの条件ページ）。徒歩・階・家賃は「あと少し（△）」の範囲まで探す

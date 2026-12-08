@@ -156,7 +156,7 @@
     if (!list.length) return esc(p.supermarketNote || '掲載に記載なし');
     var lines = list.map(function (s) {
       return esc(s.name || 'スーパー（店名の記載なし）') + ' ' + s.m + 'm（徒歩約' + H.walkFromMeters(s.m) + '分' +
-        (s.extra ? '・丁目の中心からの目安' : '') + '）';
+        (s.extra ? '・丁目の中心からの目安' : s.map ? '・地図データ（© OpenStreetMap）で丁目の中心から測った目安' : '') + '）';
     });
     return lines[0] + (lines.length > 1 ? '<span class="sub">' + lines.slice(1).join('<br>') + '</span>' : '') +
       (p.supermarketNote ? '<span class="sub">' + esc(p.supermarketNote) + '</span>' : '');
