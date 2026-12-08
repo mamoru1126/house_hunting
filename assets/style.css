@@ -1866,3 +1866,297 @@ body.dialog-open {
   padding-left: 1.2em;
   overflow-wrap: anywhere;
 }
+
+/* ---------- 家賃の相場（グラフ） ---------- */
+
+.stats-page {
+  --c-median: #1E9650;
+  --c-mean: #2F6FD6;
+  --c-max: #1E9650;
+  --c-homes: #D96C00;
+  --c-grid: #E6EAF0;
+  --c-axis: #C3CAD6;
+}
+
+@media (prefers-color-scheme: dark) {
+  .stats-page {
+    --c-median: #22A85A;
+    --c-mean: #5B8FEF;
+    --c-max: #22A85A;
+    --c-homes: #D9731C;
+    --c-grid: #2A3553;
+    --c-axis: #46536F;
+  }
+}
+
+.viz-filter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.viz-filter-label {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.viz-sec h2 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.viz-sec h2 .src {
+  margin: 0;
+}
+
+.viz-basis {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ink-2);
+}
+
+.kpis {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.kpi {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+
+.kpi-label,
+.kpi-sub {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.kpi-value {
+  font: 700 24px/1.2 var(--gothic);
+  color: var(--ink);
+}
+
+.kpi-note {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--ink-2);
+}
+
+.viz-h {
+  margin: 20px 0 6px;
+  font: 700 14.5px/1.5 var(--gothic);
+}
+
+.viz-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.viz-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.chart {
+  position: relative;
+  width: 100%;
+}
+
+.chart svg {
+  display: block;
+  overflow: visible;
+  font-family: var(--gothic);
+}
+
+.chart .gridline {
+  stroke: var(--c-grid);
+  stroke-width: 1;
+}
+
+.chart .axis,
+.chart .link {
+  stroke: var(--c-axis);
+}
+
+.chart .axis {
+  stroke-width: 1;
+}
+
+.chart .link {
+  stroke-width: 2;
+}
+
+.chart .tick {
+  font-size: 11px;
+  fill: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart .row-label {
+  font-size: 13px;
+  font-weight: 700;
+  fill: var(--ink);
+}
+
+.chart .row-sub {
+  font-size: 11px;
+  fill: var(--ink-2);
+}
+
+.chart .value {
+  font-size: 12.5px;
+  fill: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart .hit {
+  fill: transparent;
+}
+
+.chart .row {
+  cursor: pointer;
+  outline: none;
+}
+
+.chart .row.on .hit,
+.chart .row:focus-visible .hit {
+  fill: var(--ai-tint);
+}
+
+.mk-median { fill: var(--c-median); }
+.mk-mean { fill: var(--c-mean); }
+.mk-max { fill: var(--c-max); }
+.mk-homes { fill: var(--c-homes); }
+
+.ring {
+  stroke: var(--paper);
+  stroke-width: 2;
+  paint-order: stroke;
+}
+
+.mk-budget {
+  stroke: var(--shu);
+  stroke-width: 1.5;
+}
+
+.budget .band {
+  fill: var(--shu);
+  opacity: 0.08;
+}
+
+.budget-label {
+  font-size: 11px;
+  font-weight: 700;
+  fill: var(--shu);
+}
+
+.viz-empty {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.viz-tip {
+  position: absolute;
+  z-index: 50;
+  max-width: 240px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 12.5px;
+  line-height: 1.6;
+  pointer-events: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+
+.tip-title {
+  margin-bottom: 2px;
+  font-weight: 700;
+}
+
+.tip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tip-row strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.tip-name {
+  opacity: 0.8;
+}
+
+.tip-key {
+  display: inline-block;
+  width: 12px;
+  height: 3px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.tip-key.k-median,
+.tip-key.k-mk-max { background: var(--c-median); }
+.tip-key.k-mean { background: var(--c-mean); }
+.tip-key.k-mk-homes { background: var(--c-homes); }
+
+.viz-table summary {
+  margin-top: 14px;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.viz-num {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.viz-num th,
+.viz-num td {
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  font-weight: 400;
+}
+
+.viz-num thead th {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.viz-num tbody th {
+  font-weight: 700;
+}
+
+.viz-num .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.door-seal.stats {
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 4.5px var(--ink);
+  background: var(--ai-tint);
+  transform: rotate(-2deg);
+}

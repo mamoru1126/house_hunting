@@ -29,7 +29,7 @@ import unicodedata
 from html.parser import HTMLParser
 from urllib import error, parse, request
 
-VERSION = "2026-12-08.1"
+VERSION = "2026-12-08.2"
 REPO = "mamoru1126/house_hunting"
 BRANCH = "master"
 RAW = os.environ.get("HH_RAW_BASE", "https://raw.githubusercontent.com/%s/%s/" % (REPO, BRANCH))
@@ -1157,8 +1157,10 @@ def run_stats(crit, st, problems):
         for stn in crit["stations"]:
             ys = [x for x in xs if x["station"] == stn]
             if ys:
-                result["stations"].setdefault(stn, {})[lay] = {"n": len(ys), "totalMedian": _summary([y["total"] for y in ys])["median"],
-                                                              "totalMean": _summary([y["total"] for y in ys])["mean"]}
+                tot = _summary([y["total"] for y in ys])
+                result["stations"].setdefault(stn, {})[lay] = {
+                    "n": len(ys), "totalMedian": tot["median"], "totalMean": tot["mean"],
+                    "total": tot, "rent": _summary([y["rent"] for y in ys])}
 
     say("")
     say("③ 結果（同じ部屋の重複掲載 %d件はまとめた）" % dup)

@@ -1,0 +1,16 @@
+{
+ "source": "LIFULL HOME'S 家賃相場",
+ "note": "駅から徒歩10分以内の賃貸物件の平均賃料（HOME'S の過去の掲載データから計算。管理費・駐車場代は含まない）。HOME'S は平均だけを公開していて、中央値・最大値はない。asOf はページの内容を確かめた日（一部は WebFetch が保存していた写しの日付）。金額は円",
+ "fetchedAt": "2026-12-08",
+ "stations": {
+  "本町": {"2DK": 161000, "2LDK": 236100, "asOf": "2026-12-08", "url": "https://www.homes.co.jp/chintai/osaka/hommachi_06477-st/price/"},
+  "堺筋本町": {"2DK": 157000, "2LDK": 245400, "asOf": "2026-11-17", "url": "https://www.homes.co.jp/chintai/osaka/sakaisujihommachi_06523-st/price/"},
+  "谷町四丁目": {"2DK": 116600, "2LDK": 275300, "asOf": "2026-11-16", "url": "https://www.homes.co.jp/chintai/osaka/tanimachiyonchome_06498-st/price/"},
+  "森ノ宮": {"2DK": 96300, "2LDK": 160100, "asOf": "2026-12-08", "url": "https://www.homes.co.jp/chintai/osaka/morinomiya_02455-st/price/"},
+  "天満橋": {"2DK": 117900, "2LDK": 281800, "asOf": "2026-09-21", "url": "https://www.homes.co.jp/chintai/osaka/temmabashi_06020-st/price/"},
+  "北浜": {"2DK": 153100, "2LDK": 305500, "asOf": "2026-11-08", "url": "https://www.homes.co.jp/chintai/osaka/kitahama_06019-st/price/"},
+  "京橋": {"2DK": 79300, "2LDK": 157800, "asOf": "2026-11-21", "url": "https://www.homes.co.jp/chintai/osaka/kyobashi_02457-st/price/"},
+  "淀屋橋": {"2DK": null, "2LDK": 290600, "asOf": "2026-10-11", "url": "https://www.homes.co.jp/chintai/osaka/yodoyabashi_06018-st/price/"},
+  "関目": {"2DK": null, "2LDK": 167200, "asOf": "2026-12-08", "url": "https://www.homes.co.jp/chintai/osaka/sekime_06022-st/price/"}
+ }
+}

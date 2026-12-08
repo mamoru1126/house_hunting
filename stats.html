@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#EEF1F4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#131B30" media="(prefers-color-scheme: dark)">
+  <title>家賃の相場｜中央線・京阪沿線の部屋さがし</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap">
+  <link rel="stylesheet" href="assets/style.css?v=20261208d">
+</head>
+<body class="cond-page stats-page">
+  <header class="masthead">
+    <nav class="crumbs" aria-label="ページ移動">
+      <a href="./">トップ</a>
+      <a href="properties.html">物件を見る</a>
+    </nav>
+    <h1>家賃の相場</h1>
+    <p class="lede" id="lede">候補駅のまわりの2DK・2LDKの家賃を、SUUMO と HOME'S のデータで比べます。</p>
+  </header>
+
+  <main class="cond viz" id="viz">
+    <div class="viz-filter" role="radiogroup" aria-label="間取り">
+      <span class="viz-filter-label">間取り</span>
+      <div class="seg">
+        <label><input type="radio" name="layout" value="2LDK" checked> <span>2LDK</span></label>
+        <label><input type="radio" name="layout" value="2DK"> <span>2DK</span></label>
+      </div>
+    </div>
+
+    <section class="cond-sec viz-sec" aria-labelledby="suumo-title">
+      <h2 id="suumo-title"><span class="src src-suumo">SUUMO</span> 掲載中の部屋から集計</h2>
+      <p class="viz-basis" id="suumo-basis"></p>
+      <div class="kpis" id="suumo-kpis"></div>
+
+      <h3 class="viz-h">駅ごとの中央値と平均（管理費込み）</h3>
+      <div class="viz-legend" aria-hidden="true">
+        <span><svg width="12" height="12"><circle cx="6" cy="6" r="5" class="mk-median"/></svg>中央値</span>
+        <span><svg width="12" height="12"><path d="M6 0.5 L11.5 6 L6 11.5 L0.5 6 Z" class="mk-mean"/></svg>平均</span>
+        <span><svg width="14" height="12"><line x1="7" y1="0" x2="7" y2="12" class="mk-budget"/></svg>予算</span>
+      </div>
+      <div class="chart" id="suumo-center"></div>
+
+      <h3 class="viz-h">駅ごとの最大値（管理費込み）</h3>
+      <div class="chart" id="suumo-max"></div>
+
+      <details class="howto viz-table">
+        <summary>数字で見る</summary>
+        <div class="table-wrap" id="suumo-table"></div>
+      </details>
+    </section>
+
+    <section class="cond-sec viz-sec" aria-labelledby="homes-title">
+      <h2 id="homes-title"><span class="src src-homes">LIFULL HOME'S</span> 家賃相場</h2>
+      <p class="viz-basis" id="homes-basis"></p>
+
+      <h3 class="viz-h">駅ごとの平均（家賃のみ・管理費は含まない）</h3>
+      <div class="chart" id="homes-mean"></div>
+
+      <details class="howto viz-table">
+        <summary>数字で見る</summary>
+        <div class="table-wrap" id="homes-table"></div>
+      </details>
+    </section>
+  </main>
+
+  <div class="viz-tip" id="viz-tip" role="tooltip" hidden></div>
+
+  <footer class="colophon">
+    <p class="footnote">SUUMO の集計は data/raw/suumo_rent_stats.json（サーバーで <code>python3 tools/suumo/suumo.py --stats</code> を実行すると更新）、HOME'S の相場は data/raw/homes_rent_soba.json です。</p>
+  </footer>
+
+  <script src="assets/core.js?v=20261208d" defer></script>
+  <script src="assets/stats.js?v=20261208d" defer></script>
+</body>
+</html>
