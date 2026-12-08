@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap">
-  <link rel="stylesheet" href="assets/style.css?v=20261208d">
+  <link rel="stylesheet" href="assets/style.css?v=20261208e">
 </head>
 <body class="cond-page stats-page">
   <header class="masthead">
@@ -54,15 +54,30 @@
     </section>
 
     <section class="cond-sec viz-sec" aria-labelledby="homes-title">
-      <h2 id="homes-title"><span class="src src-homes">LIFULL HOME'S</span> 家賃相場</h2>
+      <h2 id="homes-title"><span class="src src-homes">LIFULL HOME'S</span> 掲載中の部屋から集計</h2>
       <p class="viz-basis" id="homes-basis"></p>
+      <div class="kpis" id="homes-kpis"></div>
 
-      <h3 class="viz-h">駅ごとの平均（家賃のみ・管理費は含まない）</h3>
-      <div class="chart" id="homes-mean"></div>
+      <h3 class="viz-h">駅ごとの中央値と平均（管理費込み）</h3>
+      <div class="viz-legend" aria-hidden="true">
+        <span><svg width="12" height="12"><circle cx="6" cy="6" r="5" class="mk-median"/></svg>中央値</span>
+        <span><svg width="12" height="12"><path d="M6 0.5 L11.5 6 L6 11.5 L0.5 6 Z" class="mk-mean"/></svg>平均</span>
+        <span><svg width="14" height="12"><line x1="7" y1="0" x2="7" y2="12" class="mk-budget"/></svg>予算</span>
+      </div>
+      <div class="chart" id="homes-center"></div>
+
+      <h3 class="viz-h">駅ごとの最大値（管理費込み）</h3>
+      <div class="chart" id="homes-max"></div>
 
       <details class="howto viz-table">
         <summary>数字で見る</summary>
         <div class="table-wrap" id="homes-table"></div>
+      </details>
+
+      <details class="howto viz-table">
+        <summary>参考：HOME'S が公表している家賃相場</summary>
+        <p class="viz-basis">HOME'S が駅ごとに出している相場（駅から徒歩10分以内の平均。管理費は含まない。数え方は公表されていない）。</p>
+        <div class="table-wrap" id="homes-soba"></div>
       </details>
     </section>
   </main>
@@ -70,10 +85,10 @@
   <div class="viz-tip" id="viz-tip" role="tooltip" hidden></div>
 
   <footer class="colophon">
-    <p class="footnote">SUUMO の集計は data/raw/suumo_rent_stats.json（サーバーで <code>python3 tools/suumo/suumo.py --stats</code> を実行すると更新）、HOME'S の相場は data/raw/homes_rent_soba.json です。</p>
+    <p class="footnote">SUUMO の集計は data/raw/suumo_rent_stats.json（サーバーで <code>python3 tools/suumo/suumo.py --stats</code> を実行すると更新）。HOME'S の集計は、一覧から書き出した部屋 data/raw/homes_rent_rows.csv を <code>python3 tools/homes_rent_stats.py</code> でまとめた data/raw/homes_rent_stats.json です。</p>
   </footer>
 
-  <script src="assets/core.js?v=20261208d" defer></script>
-  <script src="assets/stats.js?v=20261208d" defer></script>
+  <script src="assets/core.js?v=20261208e" defer></script>
+  <script src="assets/stats.js?v=20261208e" defer></script>
 </body>
 </html>

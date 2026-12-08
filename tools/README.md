@@ -117,3 +117,4 @@ systemctl --user disable --now house-hunting.timer
 - コミットの名前は、サーバーの git に名前を設定していなければ「house-hunting bot」になる
 - push の前に GitHub の最新を取り込む。まだ送れていない自動更新が手での修正とぶつかったときは、自動更新の方を捨てて GitHub に合わせる（次の回に作り直す）
 - 手元のPCやサーバーで1つずつ動かすこともできる（`python3 tools/homes.py` → `python3 tools/suumo/suumo.py` → `python3 tools/build.py`）。`build.py --offline` は座標とスーパーをネットで調べない
+- 家賃の相場のページ（stats.html）：SUUMO は `python3 tools/suumo/suumo.py --stats` で data/raw/suumo_rent_stats.json を作る。HOME'S はサーバーから一覧を開けないので、Claude が一覧から部屋を書き出した data/raw/homes_rent_rows.csv を `python3 tools/homes_rent_stats.py` でまとめて data/raw/homes_rent_stats.json を作る（同じ部屋＝同じ町・階・広さ・家賃は1室にまとめる。駅はいちばん近い候補駅）

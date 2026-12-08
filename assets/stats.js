@@ -1,10 +1,10 @@
-/* 家賃の相場：SUUMO の集計（中央値・平均・最大値）と HOME'S の家賃相場（平均）を駅ごとにグラフにする */
+/* 家賃の相場：SUUMO と HOME'S に載っている部屋から出した中央値・平均・最大値を駅ごとにグラフにする */
 (function () {
   'use strict';
   var H = window.HH;
   var NS = 'http://www.w3.org/2000/svg';
   var state = { layout: '2LDK' };
-  var data = { suumo: null, homes: null, budget: null };
+  var data = { suumo: null, homes: null, soba: null, budget: null };
   var tip = document.getElementById('viz-tip');
 
   /* ---------- 書式 ---------- */
@@ -159,7 +159,7 @@
     });
   }
 
-  /* ---------- 横棒（最大値・HOME'S の平均） ---------- */
+  /* ---------- 横棒（最大値） ---------- */
 
   function barPath(x0, x1, y, h) {
     var r = Math.min(4, Math.max(0, x1 - x0));
@@ -208,7 +208,7 @@
     box.appendChild(t);
   }
 
-  /* ---------- SUUMO ---------- */
+  /* ---------- 掲載中の部屋から出した集計（SUUMO・HOME'S 共通） ---------- */
 
   function kpi(label, value, sub) {
     var d = el('div', 'kpi');
@@ -218,22 +218,22 @@
     return d;
   }
 
-  function renderSuumo() {
-    var s = data.suumo;
-    var basis = document.getElementById('suumo-basis');
-    var kpis = document.getElementById('suumo-kpis');
-    var center = document.getElementById('suumo-center');
-    var maxBox = document.getElementById('suumo-max');
-    if (!s) {
-      basis.textContent = 'SUUMO の集計がまだありません。サーバーで python3 tools/suumo/suumo.py --stats を実行すると作られます。';
-      [kpis, center, maxBox].forEach(function (b) { b.textContent = ''; });
+  function renderSource(id, s, opts) {
+    var basis = document.getElementById(id + '-basis');
+    var kpis = document.getElementById(id + '-kpis');
+    var center = document.getElementById(id + '-center');
+    var maxBox = document.getElementById(id + '-max');
+    var tableBox = document.getElementById(id + '-table');
+    if (!s || !s.result) {
+      basis.textContent = opts.missing;
+      [kpis, center, maxBox, tableBox].forEach(function (b) { b.textContent = ''; });
       return;
     }
     var lay = state.layout;
     var all = (s.result.layouts || {})[lay] || {};
     var f3 = (s.result.floor3plus || {})[lay] || {};
     var cap = s.cap || 170000;
-    basis.textContent = H.dateText(s.fetchedAt) + 'に、候補駅から徒歩10分以内の' + lay + 'を全部数えました（家賃の上限・階の条件なし、同じ部屋の重複はまとめた）。駅は、物件からいちばん近い候補駅で分けています。';
+    basis.textContent = opts.basis(s, lay);
 
     kpis.textContent = '';
     var t = all.total || {};
@@ -266,32 +266,44 @@
       maxBox.appendChild(el('p', 'viz-empty', '駅ごとの最大値は、次に集計したときから出ます（いまは全体の最大値 ' + man(t.max) + ' だけ）。'));
     }
 
-    table(document.getElementById('suumo-table'), ['駅', '室数', '中央値', '平均', '最大値'],
+    table(tableBox, ['駅', '室数', '中央値', '平均', '最大値'],
       rows.map(function (r) { return [r.station, String(r.n), man(r.median), man(r.mean), man(r.max)]; })
         .concat([['全体', String(t.n || 0), man(t.median), man(t.mean), man(t.max)]]));
   }
 
-  /* ---------- HOME'S ---------- */
+  function renderSuumo() {
+    renderSource('suumo', data.suumo, {
+      missing: 'SUUMO の集計がまだありません。サーバーで python3 tools/suumo/suumo.py --stats を実行すると作られます。',
+      basis: function (s, lay) {
+        return H.dateText(s.fetchedAt) + 'に、候補駅から徒歩10分以内の' + lay + 'を全部数えました（家賃の上限・階の条件なし、同じ部屋の重複はまとめた）。駅は、物件からいちばん近い候補駅で分けています。';
+      }
+    });
+  }
 
   function renderHomes() {
-    var h = data.homes;
-    var basis = document.getElementById('homes-basis');
-    var box = document.getElementById('homes-mean');
-    if (!h) {
-      basis.textContent = 'HOME\'S の家賃相場が読み込めませんでした。';
-      box.textContent = '';
-      return;
-    }
+    renderSource('homes', data.homes, {
+      missing: 'HOME\'S の集計が読み込めませんでした。',
+      basis: function (s, lay) {
+        return H.dateText(s.fetchedAt) + 'に、HOME\'S の一覧から候補駅の徒歩10分以内の' + lay + 'を全部書き出して数えました（家賃の上限・階の条件なし。同じ建物・階・広さ・家賃の部屋は1室にまとめた）。駅は、物件からいちばん近い候補駅で分けています。HOME\'S の一覧は1つの建物につき15件までしか出ないので、大きい新築マンションでは少し数え漏れがあります。';
+      }
+    });
+    renderSoba();
+  }
+
+  /* HOME'S が駅ごとに公表している家賃相場（参考） */
+  function renderSoba() {
+    var box = document.getElementById('homes-soba');
+    if (!box) return;
+    var h = data.soba;
+    if (!h || !h.stations) { box.textContent = ''; return; }
     var lay = state.layout;
-    basis.textContent = 'HOME\'S が駅ごとに公開している家賃相場（駅から徒歩10分以内の平均。管理費は含まない）。HOME\'S は平均だけを公開していて、中央値と最大値はありません。';
-    var rows = Object.keys(h.stations || {}).map(function (st) {
+    var rows = Object.keys(h.stations).map(function (st) {
       var v = h.stations[st];
-      return { station: st, value: v[lay] != null ? v[lay] : null, sub: v.asOf ? H.dateText(v.asOf).replace(/^\d+年/, '') + '時点' : '' };
+      return { station: st, value: v[lay] != null ? v[lay] : null, asOf: v.asOf ? H.dateText(v.asOf).replace(/^\d+年/, '') : '' };
     });
     rows.sort(function (a, b) { return (a.value == null) - (b.value == null) || (a.value || 0) - (b.value || 0); });
-    barChart(box, rows, 'mk-homes', 'HOME\'S の駅ごとの家賃相場（平均）', '平均（家賃のみ）');
-    table(document.getElementById('homes-table'), ['駅', '平均（家賃のみ）', '確認日'],
-      rows.map(function (r) { return [r.station, man(r.value), r.sub.replace('時点', '')]; }));
+    table(box, ['駅', '公表の相場（家賃のみ・平均）', '確認日'],
+      rows.map(function (r) { return [r.station, man(r.value), r.asOf]; }));
   }
 
   /* ---------- 全体 ---------- */
@@ -326,12 +338,14 @@
 
   Promise.all([
     H.fetchJSON('data/raw/suumo_rent_stats.json').catch(function () { return null; }),
+    H.fetchJSON('data/raw/homes_rent_stats.json').catch(function () { return null; }),
     H.fetchJSON('data/raw/homes_rent_soba.json').catch(function () { return null; }),
     H.loadConditions().catch(function () { return null; })
   ]).then(function (res) {
     data.suumo = res[0];
     data.homes = res[1];
-    data.budget = res[2] && res[2].data ? res[2].data.budget : null;
+    data.soba = res[2];
+    data.budget = res[3] && res[3].data ? res[3].data.budget : null;
     render();
   });
 })();
