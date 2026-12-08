@@ -1,6 +1,6 @@
 {
  "source": "LIFULL HOME'S",
- "fetchedAt": "2026-12-08T11:50:00+09:00",
+ "fetchedAt": "2026-12-08T23:21:39+09:00",
  "note": "HOME'S の確認済みデータ（Claude が掲載ページを1件ずつ確認）。legacy＝掲載中、legacyExcluded＝浴室乾燥機の記載がなく外した部屋",
  "problems": [],
  "rooms": [],
@@ -429,75 +429,13 @@
     "床暖房",
     "独立洗面台"
    ],
-   "available": null,
+   "available": "即入居可",
    "listingUpdated": "2026-12-01",
    "url": "https://www.homes.co.jp/chintai/room/f7c3ce23da2e0e784d854b6cc85a7144126caab7/",
    "notes": [
     "最上階。LDKは8.4帖とコンパクト",
     "契約期間1年と記載。普通借家か定期借家かを確認",
     "同じ条件の12階も掲載あり"
-   ]
-  },
-  {
-   "id": "flarecourt-kyobashi-4f",
-   "name": "フレアコート京橋",
-   "unit": "4階",
-   "address": "大阪市都島区東野田町1丁目",
-   "near": [
-    {
-     "station": "京橋",
-     "walk": 2,
-     "line": "長堀鶴見緑地線"
-    }
-   ],
-   "access": [
-    "長堀鶴見緑地線 京橋駅 徒歩2分",
-    "JR大阪環状線 京橋駅 徒歩5分",
-    "JR東西線 大阪城北詰駅 徒歩6分"
-   ],
-   "rent": 144000,
-   "fee": 15000,
-   "deposit": "なし",
-   "keyMoney": "1ヶ月",
-   "layout": "2LDK",
-   "area": 54.78,
-   "rooms": [
-    {
-     "name": "LDK",
-     "jo": 11
-    },
-    {
-     "name": "洋",
-     "jo": 6
-    },
-    {
-     "name": "和",
-     "jo": 6
-    }
-   ],
-   "floor": 4,
-   "floors": 8,
-   "built": "1996-03",
-   "facing": "西",
-   "bathDryer": "ok",
-   "kitchen": {
-    "burners": 2,
-    "text": "ガスコンロ2口・システムキッチン・カウンター"
-   },
-   "supermarkets": [],
-   "supermarketNote": "掲載の生活情報は「スーパー 1,855m（ライフ セントラルスクエア森ノ宮店）」。同じ東野田町1丁目の別の物件は「スーパー 257m」表記なので、実際の最寄りを確認",
-   "features": [
-    "オートロック",
-    "宅配ボックス",
-    "独立洗面台",
-    "エレベーター"
-   ],
-   "available": "即入居可",
-   "listingUpdated": "2026-12-04",
-   "url": "https://www.homes.co.jp/chintai/room/ee0960325b69c9f46edb424bd9c2eb07b627fc6b/",
-   "notes": [
-    "同じ4階で賃料15万円（57.42㎡）の部屋も掲載あり",
-    "前の掲載は終了。同じ403号室を別の不動産屋が掲載中（12月8日に確認）"
    ]
   },
   {
@@ -878,7 +816,7 @@
     }
    ],
    "features": [],
-   "available": "2026年12月下旬（いまは居住中）",
+   "available": "即入居可",
    "listingUpdated": "2026-12-03",
    "url": "https://www.homes.co.jp/chintai/room/90978a9e86651cbf07cfff931c1bf114f5063b77/",
    "notes": [
@@ -949,7 +887,8 @@
    "notes": [
     "最寄りは候補駅ではない玉造駅",
     "一覧では中央線 森ノ宮駅 徒歩10分、詳細では森ノ宮駅 徒歩13分と表記がゆれている",
-    "契約期間1年と記載"
+    "契約期間1年と記載",
+    "管理費8千円（月16.1万円）で出している掲載もある"
    ]
   },
   {
@@ -1191,7 +1130,78 @@
    "notes": [
     "SUUMO の同じ部屋の掲載には浴室乾燥機の記載がない。HOME'S の掲載には「浴室乾燥機」とある",
     "各部屋の広さは掲載に記載なし",
-    "同じ建物の10階は浴室乾燥機の記載なし"
+    "同じ建物の10階1007号室の掲載にも浴室乾燥機の記載あり（別の物件として載せている）"
+   ]
+  },
+  {
+   "id": "sunfirst-kyobashi-10f",
+   "name": "サンファースト京橋",
+   "unit": "10階 1007号室",
+   "address": "大阪市城東区鴫野西3丁目",
+   "near": [
+    {
+     "station": "京橋",
+     "walk": 10,
+     "line": "JR大阪環状線"
+    }
+   ],
+   "access": [
+    "JR学研都市線 鴫野駅 徒歩7分",
+    "今里筋線 鴫野駅 徒歩8分",
+    "JR大阪環状線 京橋駅 徒歩10分"
+   ],
+   "rent": 151000,
+   "fee": 15000,
+   "deposit": "なし",
+   "keyMoney": "2ヶ月",
+   "layout": "3LDK",
+   "area": 66,
+   "rooms": [
+    {
+     "name": "LDK",
+     "jo": 12.2
+    },
+    {
+     "name": "洋",
+     "jo": 6.1
+    },
+    {
+     "name": "洋",
+     "jo": 4.6
+    },
+    {
+     "name": "和",
+     "jo": 6
+    }
+   ],
+   "floor": 10,
+   "floors": 11,
+   "built": "1997-12",
+   "facing": "南西",
+   "bathDryer": "ok",
+   "kitchen": {
+    "burners": 2,
+    "text": "コンロ2口"
+   },
+   "supermarkets": [
+    {
+     "name": null,
+     "m": 313
+    }
+   ],
+   "features": [
+    "オートロック",
+    "独立洗面台",
+    "エレベーター",
+    "ネット無料"
+   ],
+   "available": "2027年2月下旬",
+   "listingUpdated": "2026-12-08",
+   "url": "https://www.homes.co.jp/chintai/room/d084428a8a1dc5ac80ac6cb2e95b945af217b12e/",
+   "notes": [
+    "同じ10階を浴室乾燥機の記載なしで出している掲載もある（前はそちらを見て外していた）。この1007号室の掲載には「浴室乾燥機」とある",
+    "2年未満で解約すると違約金あり。退去時クリーニング8.8万円",
+    "別の掲載では京阪本線 京橋駅 徒歩7分の表記"
    ]
   }
  ],
@@ -1210,11 +1220,6 @@
    "name": "リバーカントリーガーデン京橋 19階",
    "summary": "京橋 徒歩4分／月17万円／2LDK 66.63㎡／1999年築のタワー／いまは居住中",
    "url": "https://www.homes.co.jp/chintai/room/10570326e7ce741b764625b4f62b1f186f27af80/"
-  },
-  {
-   "name": "サンファースト京橋 10階",
-   "summary": "京橋 徒歩7分／月16.6万円／3LDK 66㎡／1997年築／いまは居住中",
-   "url": "https://www.homes.co.jp/chintai/room/1841826dc4598a65039355f877954b0403952de9/"
   },
   {
    "name": "日宝ライフ十二軒町 6階",
@@ -1265,6 +1270,21 @@
    "name": "フォレスタ高殿 7階 701号室",
    "summary": "関目 徒歩10分（野江内代 5分）／月14.2万円／3LDK 66㎡（LDK12帖・洋4.5・洋6・和6）／2002年築",
    "url": "https://www.homes.co.jp/chintai/room/a9d38a3add3dbbc7df6f3d59c5d5eafd6a85cd3b/"
+  },
+  {
+   "name": "タイムス北櫓 7階 701号室",
+   "summary": "京橋 徒歩10分（大阪城北詰 3分）／月13.8万円／2LDK 64.88㎡（LDK10帖・洋8・和6）／1991年築",
+   "url": "https://www.homes.co.jp/chintai/room/ea7c2c7a990eb1a9a72774293b6ae963298a8338/"
+  },
+  {
+   "name": "本町駅 徒歩6分のマンション 6階",
+   "summary": "本町 徒歩6分／月14万円／2LDK 53㎡／1979年築",
+   "url": "https://www.homes.co.jp/chintai/room/ada44cf8f9e791664f61635c709087ad9dc4dc25/"
+  },
+  {
+   "name": "森之宮パークサイドコーポ 7階",
+   "summary": "森ノ宮 徒歩8分／月13万円／3LDK 75.52㎡（LDK14帖・洋6・和4.5・洋4.5）／1983年築／定期借家（3年）",
+   "url": "https://www.homes.co.jp/chintai/room/aa32cd2de2502955bbcc24a4b9e478f24e882647/"
   }
  ]
 }

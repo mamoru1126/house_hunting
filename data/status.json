@@ -1,8 +1,8 @@
 {
- "builtAt": "2026-12-08T11:03:28+0900",
+ "builtAt": "2026-12-08T23:21:39+0900",
  "sources": {
   "homes": {
-   "fetchedAt": "2026-12-08T11:50:00+09:00",
+   "fetchedAt": "2026-12-08T23:21:39+09:00",
    "rooms": 0,
    "problems": []
   },
@@ -12,8 +12,8 @@
    "problems": []
   }
  },
- "properties": 37,
- "excluded": 65,
+ "properties": 38,
+ "excluded": 67,
  "pending": 0,
  "pendingRooms": []
 }
