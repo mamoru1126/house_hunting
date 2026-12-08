@@ -6,6 +6,7 @@ SUUMOで部屋さがしの候補を探すプログラム（iPhoneの a-Shell 用
   PC・サーバー（リポジトリのクローンの中）：
     python3 tools/suumo/suumo.py          … 探して data/raw/suumo.json に書く（tools/run.sh が毎日これを使う）
     python3 tools/suumo/suumo.py --check  … SUUMOが読めるかだけ確かめる（各路線1ページ）
+    python3 tools/suumo/suumo.py --stats  … 候補駅の2DK・2LDKの家賃の平均・中央値を出す（家賃の上限・階の条件なし）
   iPhone（a-Shell）：
     python3 suumo.py --upload   … 探して、結果を GitHub の data/raw/suumo.json に送る
 
@@ -28,7 +29,7 @@ import unicodedata
 from html.parser import HTMLParser
 from urllib import error, parse, request
 
-VERSION = "2026-12-07.3"
+VERSION = "2026-12-08.1"
 REPO = "mamoru1126/house_hunting"
 BRANCH = "master"
 RAW = os.environ.get("HH_RAW_BASE", "https://raw.githubusercontent.com/%s/%s/" % (REPO, BRANCH))
@@ -1056,6 +1057,156 @@ def money(v):
     return ("%.1f" % (v / 10000.0)).rstrip("0").rstrip(".") + "万"
 
 
+# ---------------------------------------------------------------- 家賃の集計（--stats）
+
+STATS_LAYOUTS = ["2DK", "2LDK"]
+STATS_MAX_PAGES = 40
+CLONE_STATS = os.path.join(REPO_ROOT, "data", "raw", "suumo_rent_stats.json")
+
+
+def _summary(values):
+    import statistics as stt
+    v = sorted(values)
+    if not v:
+        return {"n": 0}
+    out = {"n": len(v), "mean": int(round(stt.mean(v))), "median": int(round(stt.median(v))),
+           "min": v[0], "max": v[-1]}
+    if len(v) >= 4:
+        q = stt.quantiles(v, n=4)
+        out["p25"], out["p75"] = int(round(q[0])), int(round(q[2]))
+    return out
+
+
+def _man(v):
+    return "-" if v is None else ("%.1f万" % (v / 10000.0))
+
+
+def run_stats(crit, st, problems):
+    """候補駅から徒歩○分以内の2DK・2LDKを、家賃の上限・階の条件なしで全部読み、家賃の平均・中央値を出す"""
+    scrit = dict(crit)
+    scrit["layouts"] = list(STATS_LAYOUTS)
+    queries, missing = build_queries(scrit, st)
+    for q in queries:
+        q["params"] = [(k, v) for k, v in q["params"] if k not in ("ct", "co")] + [("ct", "9999999")]
+    say("")
+    say("② SUUMOで2DK・2LDKを全部読む（家賃の上限なし・階の条件なし・徒歩%d分以内。%d路線）" % (scrit["maxWalk"], len(queries)))
+    if missing:
+        say("   ※ SUUMOの番号が未登録の駅（今回は数えない）：%s" % "・".join(missing))
+    rooms = {}
+    dup = 0
+    for q in queries:
+        prev_sig = None
+        for page in range(1, STATS_MAX_PAGES + 1):
+            html = suumo_get(query_url(q, page))
+            if html is None:
+                problems.append("%s %dページ目が読めへんかった" % (q["line"], page))
+                break
+            buildings, info = parse_list(html)
+            if info["error"] or not buildings:
+                if info["error"]:
+                    problems.append("%s：%s" % (q["line"], info["error"]))
+                break
+            sig = tuple(r["url"] for b in buildings for r in b["rooms"])[:10]
+            if sig == prev_sig:
+                break
+            prev_sig = sig
+            got = 0
+            for b in buildings:
+                near = near_stations(b, scrit)
+                if not near:
+                    continue
+                for r in b["rooms"]:
+                    lay = re.sub(r"^(\d+)S", r"\1", r["layout"] or "")
+                    if lay not in STATS_LAYOUTS or not r["rent"] or not r["area"] or r["area"] < 25:
+                        continue
+                    k = room_key(r, b)
+                    rec = {"layout": lay, "rent": r["rent"], "fee": r["fee"] or 0, "total": r["rent"] + (r["fee"] or 0),
+                           "area": r["area"], "floor": r["floor"], "station": near[0]["station"]}
+                    if k in rooms:
+                        dup += 1
+                        if rec["total"] < rooms[k]["total"]:
+                            rooms[k] = rec
+                        continue
+                    rooms[k] = rec
+                    got += 1
+            say("   %s %dページ目：%d棟、+%d室" % (q["line"], page, len(buildings), got))
+            if not info["next"] and len(buildings) < 50:
+                break
+    recs = list(rooms.values())
+    if not recs:
+        say("1室も読めへんかった。この画面をClaudeに送ってな")
+        sys.exit(2)
+
+    cap = crit["maxTotal"]
+
+    def block(xs):
+        tot = [x["total"] for x in xs]
+        return {
+            "rent": _summary([x["rent"] for x in xs]),
+            "total": _summary(tot),
+            "areaMedian": _summary([x["area"] for x in xs]).get("median"),
+            "underCap": round(100.0 * sum(1 for t in tot if t <= cap) / len(tot), 1) if tot else None,
+        }
+
+    result = {"layouts": {}, "floor3plus": {}, "stations": {}}
+    for lay in STATS_LAYOUTS:
+        xs = [x for x in recs if x["layout"] == lay]
+        result["layouts"][lay] = block(xs)
+        f3 = [x for x in xs if (x["floor"] or 0) >= crit["minFloor"]]
+        result["floor3plus"][lay] = block(f3)
+        for stn in crit["stations"]:
+            ys = [x for x in xs if x["station"] == stn]
+            if ys:
+                result["stations"].setdefault(stn, {})[lay] = {"n": len(ys), "totalMedian": _summary([y["total"] for y in ys])["median"],
+                                                              "totalMean": _summary([y["total"] for y in ys])["mean"]}
+
+    say("")
+    say("③ 結果（同じ部屋の重複掲載 %d件はまとめた）" % dup)
+    say("   候補駅：%s／徒歩%d分以内／家賃の上限なし" % ("・".join(s for s in crit["stations"] if s not in missing), scrit["maxWalk"]))
+    for title, part in (("全部の階", result["layouts"]), ("%d階以上" % crit["minFloor"], result["floor3plus"])):
+        say("")
+        say("   【%s】" % title)
+        for lay in STATS_LAYOUTS:
+            b = part[lay]
+            r, t = b["rent"], b["total"]
+            if not t.get("n"):
+                say("   %s：0室" % lay)
+                continue
+            say("   %s：%d室　家賃 平均%s・中央値%s　管理費込み 平均%s・中央値%s"
+                % (lay, t["n"], _man(r["mean"]), _man(r["median"]), _man(t["mean"]), _man(t["median"])))
+            say("        管理費込みの真ん中半分：%s〜%s　広さの中央値 %s㎡　%s以下の部屋 %s%%"
+                % (_man(t.get("p25")), _man(t.get("p75")), b["areaMedian"], _man(cap), b["underCap"]))
+    say("")
+    say("   【駅ごと：管理費込みの中央値（いちばん近い候補駅で分けた。全部の階）】")
+    for stn in crit["stations"]:
+        d = result["stations"].get(stn) or {}
+        cells = []
+        for lay in STATS_LAYOUTS:
+            c = d.get(lay)
+            cells.append("%s %s（%d室）" % (lay, _man(c["totalMedian"]), c["n"]) if c else "%s -" % lay)
+        say("   %s：%s" % (stn, "　".join(cells)))
+    if problems:
+        say("")
+        say("   ※ 一部うまく読めへんかった：%s" % "／".join(problems))
+
+    payload = {
+        "source": "SUUMO",
+        "fetchedAt": datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%S+09:00"),
+        "note": "候補駅から徒歩%d分以内の2DK・2LDK（家賃の上限・階の条件なし）。同じ部屋の重複掲載はまとめた。金額は円" % scrit["maxWalk"],
+        "stations": [s for s in crit["stations"] if s not in missing],
+        "cap": cap,
+        "result": result,
+        "problems": problems,
+    }
+    if IN_CLONE:
+        os.makedirs(os.path.dirname(CLONE_STATS), exist_ok=True)
+        with open(CLONE_STATS, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=1)
+            f.write("\n")
+        say("")
+        say("data/raw/suumo_rent_stats.json に書き出した。")
+
+
 def run(args):
     say("SUUMOで部屋をさがすで（版 %s）" % VERSION)
     self_update()
@@ -1092,6 +1243,9 @@ def run(args):
         say("   ※ SUUMOの番号が未登録の駅（今回は探さない）：%s" % "・".join(missing))
     if not queries:
         raise SystemExit("探せる駅がない。stations.json に駅の番号を入れてな")
+    if "--stats" in args:
+        run_stats(crit, st, list(code_problems))
+        return
 
     say("")
     say("② SUUMOを検索中…（%d路線。アクセスの間隔をあけるので少し時間がかかる）" % len(queries))
