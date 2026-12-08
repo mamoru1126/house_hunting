@@ -1,0 +1,217 @@
+{
+ "source": "SUUMO",
+ "fetchedAt": "2026-12-08T11:41:24+09:00",
+ "note": "候補駅から徒歩10分以内の2DK・2LDK（家賃の上限・階の条件なし）。同じ部屋の重複掲載はまとめた。金額は円",
+ "stations": [
+  "本町",
+  "堺筋本町",
+  "谷町四丁目",
+  "森ノ宮",
+  "天満橋",
+  "北浜",
+  "京橋",
+  "淀屋橋",
+  "関目"
+ ],
+ "cap": 170000,
+ "result": {
+  "layouts": {
+   "2DK": {
+    "rent": {
+     "n": 81,
+     "mean": 96614,
+     "median": 89000,
+     "min": 39000,
+     "max": 280000,
+     "p25": 68500,
+     "p75": 120000
+    },
+    "total": {
+     "n": 81,
+     "mean": 104011,
+     "median": 96000,
+     "min": 44000,
+     "max": 280000,
+     "p25": 72000,
+     "p75": 127500
+    },
+    "areaMedian": 41,
+    "underCap": 95.1
+   },
+   "2LDK": {
+    "rent": {
+     "n": 645,
+     "mean": 236163,
+     "median": 207000,
+     "min": 64000,
+     "max": 1220000,
+     "p25": 176000,
+     "p75": 265500
+    },
+    "total": {
+     "n": 645,
+     "mean": 251906,
+     "median": 220000,
+     "min": 65000,
+     "max": 1300000,
+     "p25": 189250,
+     "p75": 285000
+    },
+    "areaMedian": 60,
+    "underCap": 16.0
+   }
+  },
+  "floor3plus": {
+   "2DK": {
+    "rent": {
+     "n": 60,
+     "mean": 96667,
+     "median": 88500,
+     "min": 39000,
+     "max": 280000,
+     "p25": 68000,
+     "p75": 109000
+    },
+    "total": {
+     "n": 60,
+     "mean": 104664,
+     "median": 95500,
+     "min": 44000,
+     "max": 280000,
+     "p25": 71500,
+     "p75": 119000
+    },
+    "areaMedian": 40,
+    "underCap": 93.3
+   },
+   "2LDK": {
+    "rent": {
+     "n": 588,
+     "mean": 240165,
+     "median": 210000,
+     "min": 64000,
+     "max": 1220000,
+     "p25": 178000,
+     "p75": 270000
+    },
+    "total": {
+     "n": 588,
+     "mean": 256238,
+     "median": 223500,
+     "min": 69200,
+     "max": 1300000,
+     "p25": 191000,
+     "p75": 290000
+    },
+    "areaMedian": 60,
+    "underCap": 14.6
+   }
+  },
+  "stations": {
+   "本町": {
+    "2DK": {
+     "n": 2,
+     "totalMedian": 107500,
+     "totalMean": 107500
+    },
+    "2LDK": {
+     "n": 75,
+     "totalMedian": 248000,
+     "totalMean": 251927
+    }
+   },
+   "堺筋本町": {
+    "2DK": {
+     "n": 5,
+     "totalMedian": 170000,
+     "totalMean": 155200
+    },
+    "2LDK": {
+     "n": 154,
+     "totalMedian": 264750,
+     "totalMean": 259629
+    }
+   },
+   "谷町四丁目": {
+    "2DK": {
+     "n": 13,
+     "totalMedian": 110000,
+     "totalMean": 121315
+    },
+    "2LDK": {
+     "n": 149,
+     "totalMedian": 221000,
+     "totalMean": 246278
+    }
+   },
+   "森ノ宮": {
+    "2DK": {
+     "n": 15,
+     "totalMedian": 90000,
+     "totalMean": 92780
+    },
+    "2LDK": {
+     "n": 28,
+     "totalMedian": 178500,
+     "totalMean": 165389
+    }
+   },
+   "天満橋": {
+    "2DK": {
+     "n": 7,
+     "totalMedian": 119000,
+     "totalMean": 121143
+    },
+    "2LDK": {
+     "n": 94,
+     "totalMedian": 263000,
+     "totalMean": 303803
+    }
+   },
+   "北浜": {
+    "2DK": {
+     "n": 9,
+     "totalMedian": 148000,
+     "totalMean": 137444
+    },
+    "2LDK": {
+     "n": 66,
+     "totalMedian": 219000,
+     "totalMean": 272932
+    }
+   },
+   "京橋": {
+    "2DK": {
+     "n": 16,
+     "totalMedian": 84500,
+     "totalMean": 90444
+    },
+    "2LDK": {
+     "n": 23,
+     "totalMedian": 159000,
+     "totalMean": 155261
+    }
+   },
+   "関目": {
+    "2DK": {
+     "n": 14,
+     "totalMedian": 67000,
+     "totalMean": 66643
+    },
+    "2LDK": {
+     "n": 33,
+     "totalMedian": 181000,
+     "totalMean": 161412
+    }
+   },
+   "淀屋橋": {
+    "2LDK": {
+     "n": 23,
+     "totalMedian": 270000,
+     "totalMean": 295948
+    }
+   }
+  }
+ },
+ "problems": []
+}
