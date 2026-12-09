@@ -275,6 +275,49 @@
     return { p: p, keys: keys, checks: checks, counts: counts, misses: misses, group: group, total: total(p, cond), walk: minWalk(p, cond) };
   }
 
+  /* ---------- 初期費用の目安 ---------- */
+
+  /* 掲載にない費用は、よくある額で見積もる（実際の額は申し込み前の見積もりで確かめる） */
+  var INITIAL_COST = {
+    brokerage: 1.1,     // 仲介手数料：賃料1ヶ月分＋消費税（上限の額。半月分の会社もある）
+    guarantor: 0.5,     // 保証会社の初回保証料：月額（賃料＋管理費）の半分
+    insurance: 20000,   // 火災保険（2年）
+    keyChange: 20000    // 鍵交換
+  };
+
+  /* 「なし」「1ヶ月」「1.5ヶ月」「15.2万円」「80,000円」→ 円。読めないときは null */
+  function moneyYen(text, rent) {
+    var s = nfkc(text).replace(/\s/g, '');
+    if (/^(なし|無し?|-|ー|―|0|0円|0万円|0ヶ月)$/.test(s)) return 0;
+    var m = s.match(/^(\d+(?:\.\d+)?)(?:ヶ|ヵ|か|カ|ケ|箇)?月分?$/);
+    if (m) return Math.round(parseFloat(m[1]) * rent);
+    m = s.match(/^(\d+(?:\.\d+)?)万円?$/);
+    if (m) return Math.round(parseFloat(m[1]) * 10000);
+    m = s.match(/^(\d{1,3}(?:,\d{3})+|\d+)円$/);
+    if (m) return Number(m[1].replace(/,/g, ''));
+    return null;
+  }
+
+  /* 入居時に払う額の目安：敷金・礼金・前家賃（1ヶ月分・管理費込み）は掲載の額、ほかはよくある額 */
+  function initialCost(p) {
+    var rent = p.rent || 0;
+    var monthly = rent + (p.fee || 0);
+    var listed = [
+      { name: '敷金', yen: moneyYen(p.deposit, rent), text: p.deposit },
+      { name: '礼金', yen: moneyYen(p.keyMoney, rent), text: p.keyMoney },
+      { name: '前家賃', yen: monthly, text: '1ヶ月分・管理費込み' }
+    ];
+    var guessed = [
+      { name: '仲介手数料', yen: Math.round(rent * INITIAL_COST.brokerage) },
+      { name: '保証料', yen: Math.round(monthly * INITIAL_COST.guarantor) },
+      { name: '火災保険', yen: INITIAL_COST.insurance },
+      { name: '鍵交換', yen: INITIAL_COST.keyChange }
+    ];
+    var sum = listed.concat(guessed).reduce(function (s, i) { return s + (i.yen || 0); }, 0);
+    var unknown = listed.filter(function (i) { return i.yen == null; }).map(function (i) { return i.name; });
+    return { total: sum, listed: listed, guessed: guessed, unknown: unknown };
+  }
+
   /* ---------- 同じ部屋の重複をまとめる（HOME'S と SUUMO の両方に載っている部屋など） ---------- */
 
   var KANJI_NUM = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9, '十': 10 };
@@ -551,6 +594,8 @@
     candidateStations: candidateStations,
     propertyVisible: propertyVisible,
     evaluate: evaluate,
+    INITIAL_COST: INITIAL_COST,
+    initialCost: initialCost,
     dedupeProperties: dedupeProperties,
     STATUSES: STATUSES,
     loadManual: loadManual,

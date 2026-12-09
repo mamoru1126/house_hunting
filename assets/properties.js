@@ -179,6 +179,51 @@
     }).join('　');
   }
 
+  /* ---------- 初期費用の目安（計算は core.js の initialCost） ---------- */
+
+  function manText(yen) {
+    var s = H.man1(yen);
+    return (s.slice(-2) === '.0' ? s.slice(0, -2) : s) + '万円';
+  }
+
+  function roughMan(yen) {
+    return '約' + Math.round(yen / 10000) + '万円';
+  }
+
+  /* 敷金・礼金：「敷金なし」「礼金30万円（2ヶ月）」「礼金41万円」 */
+  function depositText(i) {
+    if (i.yen == null) return i.name + '（' + (i.text || '掲載に記載なし') + '）';
+    if (i.yen === 0) return i.name + 'なし';
+    return i.name + manText(i.yen) + (/月/.test(String(i.text || '')) ? '（' + i.text + '）' : '');
+  }
+
+  function initialHtml(e) {
+    var c = e.initial;
+    var terms = c.listed.slice(0, 2).map(function (i) {
+      if (i.yen == null) return i.name + '要確認';
+      return i.name + (i.yen === 0 ? 'なし' : i.text);
+    }).join('・');
+    return '<p class="initial"><span class="label">初期費用の目安</span><strong>' + roughMan(c.total) + '</strong>' +
+      '<span class="terms">' + esc(terms) + '</span></p>';
+  }
+
+  /* 項目の途中で折り返さないように1項目ずつ包む */
+  function itemsHtml(list) {
+    return list.map(function (t) { return '<span class="item">' + esc(t) + '</span>'; }).join('・');
+  }
+
+  function initialFactsHtml(e) {
+    var c = e.initial;
+    var listed = c.listed.map(function (i, n) {
+      return n < 2 ? depositText(i) : i.name + manText(i.yen) + '（1ヶ月分）';
+    });
+    var guessed = c.guessed.map(function (i) { return i.name + manText(i.yen); });
+    return roughMan(c.total) + '（目安）' +
+      '<span class="sub">掲載の額：' + itemsHtml(listed) + '</span>' +
+      '<span class="sub">よくある額で見積もり：' + itemsHtml(guessed) + '</span>' +
+      (c.unknown.length ? '<span class="sub">' + esc(c.unknown.join('・')) + 'は掲載から読めなかったので入れていません</span>' : '');
+  }
+
   function factsHtml(e) {
     var p = e.p;
     var rows = [
@@ -186,7 +231,7 @@
       ['スーパー', supermarketHtml(p)],
       ['キッチン', esc(p.kitchen ? p.kitchen.text : '掲載に記載なし')],
       ['築年', H.dateText(p.built) + '（築' + H.ageYears(p.built, data.checkedAt) + '年）'],
-      ['敷金／礼金', esc(p.deposit) + '／' + esc(p.keyMoney)]
+      ['初期費用', initialFactsHtml(e)]
     ];
     if (p.available) rows.push(['入居', esc(p.available)]);
     if (p.facing) rows.push(['窓の向き', esc(p.facing)]);
@@ -248,6 +293,7 @@
       '<button type="button" class="fav" data-id="' + esc(p.id) + '" aria-pressed="' + fav + '" aria-label="気になるに入れる">' + (fav ? '★' : '☆') + '</button>' +
       '</div>' +
       priceHtml(e) +
+      initialHtml(e) +
       stampsHtml(e) +
       planHtml(p) +
       (notes.length ? '<ul class="notes">' + notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>' : '') +
@@ -363,7 +409,11 @@
       els.banner.innerHTML = H.conditionBanner(res[1].source);
       evaluated = data.properties
         .filter(function (p) { return H.propertyVisible(p, cond); })
-        .map(function (p) { return H.evaluate(p, cond); });
+        .map(function (p) {
+          var e = H.evaluate(p, cond);
+          e.initial = H.initialCost(p);
+          return e;
+        });
       document.body.classList.add('intro');
       renderLegend();
       els.lede.textContent = '';

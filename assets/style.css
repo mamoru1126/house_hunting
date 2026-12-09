@@ -716,6 +716,23 @@ main:focus {
   color: var(--yamabuki);
 }
 
+/* 初期費用の目安 */
+
+.initial {
+  margin: 6px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.initial strong {
+  font: 700 16px/1.4 var(--heading);
+  color: var(--ink);
+}
+
 /* はんこ */
 
 .stamps {
@@ -892,6 +909,10 @@ body.intro .stamp-ring {
   display: block;
   font-size: 12px;
   color: var(--ink-2);
+}
+
+.facts .item {
+  white-space: nowrap;
 }
 
 .notes {
