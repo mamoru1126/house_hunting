@@ -1,5 +1,5 @@
 {
- "builtAt": "2026-12-10T20:04:58+0900",
+ "builtAt": "2026-12-10T22:22:49+0900",
  "sources": {
   "homes": {
    "fetchedAt": "2026-12-10T20:04:58+09:00",
@@ -7,13 +7,13 @@
    "problems": []
   },
   "suumo": {
-   "fetchedAt": "2026-12-08T10:08:28+09:00",
+   "fetchedAt": "2026-12-10T22:22:45+09:00",
    "rooms": 165,
    "problems": []
   }
  },
  "properties": 40,
- "excluded": 67,
+ "excluded": 65,
  "pending": 0,
  "pendingRooms": []
 }
