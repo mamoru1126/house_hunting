@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-08",
+  "checkedAt": "2026-12-10",
   "source": "LIFULL HOME'S・SUUMO",
   "searchedWith": "候補駅（本町・堺筋本町・谷町四丁目・森ノ宮・天満橋・北浜・京橋・淀屋橋・関目）をそれぞれ駅徒歩10分以内・2DK／2LDK／3DK／3LDK・3階以上・管理費込み17万円以下で検索",
   "properties": [
@@ -88,10 +88,10 @@
     {
       "id": "rotary-uemachi-11f",
       "name": "ロータリー上町",
-      "unit": "11階",
+      "unit": "11階 1102号室",
       "address": "大阪市中央区上町",
-      "near": [{ "station": "谷町四丁目", "walk": 10, "line": "谷町線" }],
-      "access": ["谷町線 谷町六丁目駅 徒歩9分", "谷町線 谷町四丁目駅 徒歩10分"],
+      "near": [{ "station": "谷町四丁目", "walk": 10, "line": "中央線" }],
+      "access": ["谷町線 谷町六丁目駅 徒歩7分", "中央線 谷町四丁目駅 徒歩10分", "長堀鶴見緑地線 松屋町駅 徒歩10分"],
       "rent": 140000,
       "fee": 15000,
       "deposit": "なし",
@@ -105,12 +105,12 @@
       "facing": "西",
       "bathDryer": "ok",
       "kitchen": { "burners": 3, "text": "ガスコンロ3口・システムキッチン" },
-      "supermarkets": [{ "name": "イズミヤ", "m": 230, "map": true }, { "name": null, "m": 256 }, { "name": "ライフ 清水谷店", "m": 311 }],
+      "supermarkets": [{ "name": "イズミヤ", "m": 230, "map": true }, { "name": "デイリーカナートイズミヤ 法円坂店", "m": 268 }, { "name": "ライフ 清水谷店", "m": 311 }],
       "features": ["オートロック", "宅配ボックス", "追い焚き", "独立洗面台", "エレベーター"],
       "available": "即入居可",
-      "listingUpdated": "2026-11-30",
-      "url": "https://www.homes.co.jp/chintai/room/a9bd4328a04ea2fadc18e697df507cf08bfc47e6/",
-      "notes": ["最上階。キッチンの帖数は記載なし（LD8.8帖）", "同じ11階の部屋を別の会社も賃料14〜15万円で掲載している", "別の掲載では中央線 谷町四丁目駅 徒歩10分・谷町六丁目駅 徒歩7分の表記"]
+      "listingUpdated": "2026-12-10",
+      "url": "https://www.homes.co.jp/chintai/room/6d7613ec5d02864dd557266a2ae808819bc850a9/",
+      "notes": ["最上階。キッチンの帖数は記載なし（LD8.8帖）", "前に載せていた掲載は掲載終了。同じ11階 1102号室を別の会社が同じ賃料で出している掲載に差し替え", "コンロの口数と各部屋の広さは前の掲載の記載（この掲載にはシステムキッチンとだけある）", "同じ11階を賃料15万円＋管理費1.5万円で出している掲載もある", "鍵交換4.4万円・24時間安心サポート1.65万円と記載"]
     },
     {
       "id": "wisteria-tanimachi-5f",
@@ -1043,6 +1043,60 @@
       "listingUpdated": "2026-12-08",
       "url": "https://www.homes.co.jp/chintai/room/d084428a8a1dc5ac80ac6cb2e95b945af217b12e/",
       "notes": ["同じ10階を浴室乾燥機の記載なしで出している掲載もある（前はそちらを見て外していた）。この1007号室の掲載には「浴室乾燥機」とある", "2年未満で解約すると違約金あり。退去時クリーニング8.8万円", "別の掲載では京阪本線 京橋駅 徒歩7分の表記"]
+    },
+    {
+      "id": "wisteria-tanimachi-5f-501",
+      "name": "ウィステリア谷町",
+      "unit": "5階 501号室",
+      "address": "大阪市中央区農人橋1丁目",
+      "near": [{ "station": "谷町四丁目", "walk": 2, "line": "中央線" }],
+      "access": ["中央線 谷町四丁目駅 徒歩2分", "谷町線 谷町六丁目駅 徒歩7分"],
+      "rent": 152000,
+      "fee": 14000,
+      "deposit": "11万円",
+      "keyMoney": "45万円",
+      "layout": "2LDK",
+      "area": 60.2,
+      "rooms": [{ "name": "LDK", "jo": 13 }, { "name": "洋", "jo": 6 }, { "name": "洋", "jo": 6 }],
+      "floor": 5,
+      "floors": 9,
+      "built": "2001-03",
+      "facing": "西",
+      "bathDryer": "ok",
+      "kitchen": { "burners": 2, "text": "ガスコンロ2口" },
+      "supermarkets": [{ "name": "イオン", "m": 240, "map": true }, { "name": "イオンエクスプレス 大阪常磐町店", "m": 350 }, { "name": "イズミヤ 法円坂店", "m": 516 }, { "name": "コーヨー 内本町店", "m": 524 }],
+      "features": ["オートロック", "追い焚き", "オートバス", "エレベーター"],
+      "available": "即入居可",
+      "listingUpdated": "2026-12-10",
+      "url": "https://www.homes.co.jp/chintai/room/eacb71fa965c54554094671b7e0ad462b3b8df33/",
+      "notes": ["SUUMO の同じ部屋の掲載には浴室乾燥機の記載がない。HOME'S の掲載には「浴室乾燥機」とある", "礼金45万円と初期費用が高め", "角部屋", "管理費1.1万円で出している掲載もある"]
+    },
+    {
+      "id": "parkcity-tamatsukuri-10f",
+      "name": "パークシティ玉造",
+      "unit": "10階",
+      "address": "大阪市天王寺区空堀町",
+      "near": [{ "station": "森ノ宮", "walk": 10, "line": "中央線" }],
+      "access": ["長堀鶴見緑地線 玉造駅 徒歩1分", "中央線 森ノ宮駅 徒歩10分", "谷町線 谷町六丁目駅 徒歩15分"],
+      "rent": 154000,
+      "fee": 10000,
+      "deposit": "20万円",
+      "keyMoney": "2ヶ月",
+      "layout": "2LDK",
+      "area": 59.71,
+      "rooms": [{ "name": "LDK", "jo": 14 }, { "name": "洋", "jo": 8 }, { "name": "洋", "jo": 7 }],
+      "floor": 10,
+      "floors": 11,
+      "built": "2009-09",
+      "facing": "東",
+      "bathDryer": "ok",
+      "kitchen": { "burners": 2, "text": "IHコンロ2口・システムキッチン・カウンターキッチン" },
+      "supermarkets": [{ "name": "近商ストア 玉造店", "m": 328 }],
+      "features": ["オートロック", "宅配ボックス", "独立洗面台", "エレベーター", "温水洗浄便座"],
+      "available": "2027年1月下旬",
+      "listingUpdated": "2026-12-10",
+      "url": "https://www.homes.co.jp/chintai/room/d5f0ef93bde41e34c12ffd8ef7353b9da2e68c1e/",
+      "notes": ["最寄りは候補駅ではない長堀鶴見緑地線 玉造駅（徒歩1分）", "いまは居住中。入居は2027年1月下旬から", "敷金20万円・礼金2ヶ月と初期費用が高め", "角部屋"]
     }
   ],
   "excluded": [
@@ -1062,6 +1116,7 @@
     { "name": "タイムス北櫓 7階 701号室", "summary": "京橋 徒歩10分（大阪城北詰 3分）／月13.8万円／2LDK 64.88㎡（LDK10帖・洋8・和6）／1991年築", "url": "https://www.homes.co.jp/chintai/room/ea7c2c7a990eb1a9a72774293b6ae963298a8338/" },
     { "name": "本町駅 徒歩6分のマンション 6階", "summary": "本町 徒歩6分／月14万円／2LDK 53㎡／1979年築", "url": "https://www.homes.co.jp/chintai/room/ada44cf8f9e791664f61635c709087ad9dc4dc25/" },
     { "name": "森之宮パークサイドコーポ 7階", "summary": "森ノ宮 徒歩8分／月13万円／3LDK 75.52㎡（LDK14帖・洋6・和4.5・洋4.5）／1983年築／定期借家（3年）", "url": "https://www.homes.co.jp/chintai/room/aa32cd2de2502955bbcc24a4b9e478f24e882647/" },
+    { "name": "コーシャハイツ森之宮 7階 703号室", "summary": "森ノ宮 徒歩7分／月11万円／2DK 50.6㎡（DK7.4帖・和6・洋4.9）／2001年築／敷金・礼金なし", "url": "https://www.homes.co.jp/chintai/room/29c9d8533ddcde664ffd18492c0091a587a3966f/" },
     { "name": "平和ビル 4階", "summary": "森ノ宮 徒歩7分／月5.4万円／2DK 35.0㎡（洋5.5・洋5・DK7帖）／1971年築／SUUMO", "url": "https://suumo.jp/chintai/jnc_000111622346/?bc=100537100218" },
     { "name": "森ノ宮駅 徒歩5分のマンション 5階", "summary": "森ノ宮 徒歩5分／月5.8万円／2DK 39.66㎡（洋6・洋6・DK8帖）／1977年築／SUUMO", "url": "https://suumo.jp/chintai/jnc_000110642407/?bc=100537854655" },
     { "name": "森ノ宮駅 徒歩5分のマンション 8階", "summary": "森ノ宮 徒歩5分／月7万円／2DK 41.0㎡／1966年築／SUUMO", "url": "https://suumo.jp/chintai/jnc_000111166890/?bc=100537220710" },
@@ -1111,7 +1166,6 @@
     { "name": "エタニティ・森ノ宮X 8階", "summary": "森ノ宮 徒歩4分／月16万円／3LDK 62.72㎡（洋6・洋6・洋6・LDK12帖）／1989年築／SUUMO", "url": "https://suumo.jp/chintai/jnc_000110005985/?bc=100528332215" },
     { "name": "ヴィヴァーチェ大手前 5階", "summary": "天満橋 徒歩5分／月16万円／2LDK 68.87㎡（洋6・洋6・LDK17.2帖）／1998年築／SUUMO", "url": "https://suumo.jp/chintai/jnc_000111558432/?bc=100540387777" },
     { "name": "朝日プラザ東天満 9階", "summary": "天満橋 徒歩10分／月16万円／3LDK 69.71㎡（和4.5・洋6・洋4.7・LDK13.4帖）／1978年築／SUUMO", "url": "https://suumo.jp/chintai/jnc_000109704797/?bc=100525931418" },
-    { "name": "グランドムール南大江パークタワー 10階", "summary": "谷町四丁目 徒歩7分／月16.5万円／3LDK 78.18㎡（和6・洋5・洋4.5・LDK16帖）／1986年築／SUUMO", "url": "https://suumo.jp/chintai/jnc_000109462373/?bc=100525609248" },
-    { "name": "ウィステリア谷町 5階", "summary": "谷町四丁目 徒歩3分／月16.6万円／2LDK 60.2㎡（洋6・洋6・LDK13帖）／2001年築／SUUMO", "url": "https://suumo.jp/chintai/jnc_000110996949/?bc=100537444356" }
+    { "name": "グランドムール南大江パークタワー 10階", "summary": "谷町四丁目 徒歩7分／月16.5万円／3LDK 78.18㎡（和6・洋5・洋4.5・LDK16帖）／1986年築／SUUMO", "url": "https://suumo.jp/chintai/jnc_000109462373/?bc=100525609248" }
   ]
 }
