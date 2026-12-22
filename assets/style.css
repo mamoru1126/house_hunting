@@ -1197,6 +1197,14 @@ button.btn.primary {
   transform: rotate(-3deg);
 }
 
+.door-seal.room {
+  color: var(--shu);
+  border: 3px solid var(--shu);
+  box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 4.5px var(--shu);
+  background: var(--shu-tint);
+  transform: rotate(5deg);
+}
+
 .door-body {
   display: grid;
   gap: 4px;

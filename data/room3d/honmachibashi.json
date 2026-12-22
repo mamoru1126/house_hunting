@@ -1,0 +1,166 @@
+{
+  "note": "部屋の寸法（cm・壁の内側）。x は図の左（ベランダ側の壁の内側）から右へ、y は図の上（キッチン側の壁の内側）から下へ。rect は [左, 上, 右, 下]。改修図（縮尺1/50）から読み取った値で、実測したらここを直す。直したら tools/room3d/bake.mjs で明るさの画像を作り直す",
+  "id": "honmachibashi",
+  "name": "本町橋倶楽部",
+  "layout": "2LDK",
+  "light": "honmachibashi-light.webp",
+  "lightMark": "86694ed4",
+  "height": {"ceiling": 240, "door": 200},
+  "outline": [[-25, -22.5, 828, 509.5], [828, 55.5, 953, 509.5], [953, 55.5, 1049.5, 402.5]],
+  "rooms": [
+    {"id": "ldk", "name": "LDK", "rects": [[0, 0, 274, 483], [274, 0, 381, 233]], "floor": "wood", "place": true, "label": [100, 462], "labels": [[137, 362], [230, 440], [300, 190]], "main": true, "yaw": 32, "beside": ["r2"]},
+    {"id": "r2", "name": "洋室②", "rects": [[289, 244, 580, 483]], "floor": "wood", "place": true, "label": [374, 268], "labels": [[430, 300], [520, 440], [350, 330]], "main": true, "yaw": -28, "beside": ["ldk"]},
+    {"id": "r1", "name": "洋室①", "rects": [[649, 239, 933, 483]], "floor": "wood", "place": true, "label": [738, 260], "labels": [[850, 300], [880, 450], [700, 440]], "main": true, "yaw": -30},
+    {"id": "hall", "name": "廊下", "rects": [[388, 149, 1024, 233]], "floor": "wood", "walk": true, "label": [660, 191]},
+    {"id": "st", "name": "収納", "rects": [[387.5, 0, 460.5, 143]], "floor": "wood", "label": [424, 72]},
+    {"id": "bath", "name": "浴室", "rects": [[476, 8.5, 646, 138.5]], "floor": "bath", "wall": "bath", "label": [598, 74]},
+    {"id": "wash", "name": "洗面", "rects": [[652, 0, 731, 143]], "floor": "tile", "label": [691, 100]},
+    {"id": "wc", "name": "トイレ", "rects": [[737, 0, 815, 143]], "floor": "marble", "label": [776, 112]},
+    {"id": "laundry", "name": "洗濯機", "rects": [[821.5, 75, 905.5, 143]], "floor": "tile", "label": [863, 109]},
+    {"id": "genkan", "name": "玄関", "rects": [[911, 74.5, 1024, 143.5]], "floor": "tile", "walk": true, "label": [967, 109]},
+    {"id": "shoe", "name": "玄関収納", "rects": [[939, 234, 1024, 274]], "floor": "plain", "label": [981, 254]},
+    {"id": "cl1", "name": "CL", "rects": [[939, 280, 1024, 396]], "floor": "wood", "label": [981, 338]},
+    {"id": "cl2a", "name": "CL", "rects": [[581, 239, 642, 358]], "floor": "wood", "label": [611, 298]},
+    {"id": "cl2b", "name": "CL", "rects": [[581, 364, 642, 483]], "floor": "wood", "label": [611, 424]}
+  ],
+  "walls": [[316, 143, 381, 149]],
+  "openings": [
+    {"id": "balcony-door", "name": "ベランダのドア", "rect": [-25, 28, 0, 100], "kind": "glassdoor", "head": 200, "clear": 72, "check": ["right"]},
+    {"id": "balcony-window", "name": "ベランダの窓", "rect": [-25, 206.5, 0, 356.5], "kind": "sash", "head": 200, "clear": 150, "check": ["right"]},
+    {"id": "win2", "name": "洋室②の窓", "rect": [292, 483, 432, 509.5], "kind": "window", "sill": 90, "head": 200, "clear": 140},
+    {"id": "win1", "name": "洋室①の窓", "rect": [730, 483, 780, 509.5], "kind": "window", "sill": 90, "head": 200, "clear": 50},
+    {"id": "entrance", "name": "玄関ドア", "rect": [936, 55.5, 1024, 74.5], "kind": "entrance", "head": 200, "clear": 80, "frame": 4},
+    {"id": "ldk-door", "name": "LDKのドア", "rect": [381, 151, 388, 230], "kind": "door", "clear": 71, "frame": 4, "slide": "up", "check": ["left"]},
+    {"id": "r2-door", "name": "洋室②のドア", "rect": [485.6, 233, 568.6, 244], "kind": "door", "clear": 75, "frame": 4, "slide": "left", "check": ["bottom"]},
+    {"id": "r1-door", "name": "洋室①のドア", "rect": [812.8, 233, 899.8, 239], "kind": "door", "clear": 79, "frame": 4, "slide": "left", "check": ["bottom"]},
+    {"id": "r2-slide-w", "name": "LDKとの引き戸", "rect": [274, 233, 289, 394.5], "kind": "wide", "check": ["left", "right"], "leaves": 2, "leafFrom": 238, "corner": true},
+    {"id": "r2-slide-n", "name": "LDKとの引き戸", "rect": [289, 233, 371, 244], "kind": "wide", "check": ["top", "bottom"], "leaves": 1, "leafFrom": 285},
+    {"id": "st-door", "rect": [390.5, 143, 457.5, 149], "kind": "closed", "frame": 3, "face": 146.5},
+    {"id": "wash-door", "rect": [654.7, 143, 729.7, 149], "kind": "closed", "frame": 3, "clear": 69, "face": 146.5},
+    {"id": "wc-door", "rect": [749.2, 143, 813.2, 149], "kind": "closed", "frame": 3, "clear": 58, "face": 146.5},
+    {"id": "laundry-door", "rect": [824.6, 143, 897.6, 149], "kind": "closed", "frame": 3, "clear": 67, "face": 146.5},
+    {"id": "genkan-open", "rect": [911, 143.5, 1024, 149], "kind": "step", "head": 240},
+    {"id": "bath-door", "rect": [646, 64, 652, 134], "kind": "bathdoor", "head": 190},
+    {"id": "shoe-door", "rect": [939, 233, 1024, 234], "kind": "closet", "leaves": 2},
+    {"id": "cl1-door", "name": "クローゼット", "room": "r1", "rect": [933, 281, 939, 395], "kind": "closet", "leaves": 4, "front": "left", "check": ["left"]},
+    {"id": "cl2a-door", "name": "クローゼット（上）", "room": "r2", "rect": [580, 240, 581, 357], "kind": "closet", "leaves": 4, "front": "left", "check": ["left"]},
+    {"id": "cl2b-door", "name": "クローゼット（下）", "room": "r2", "rect": [580, 365, 581, 482], "kind": "closet", "leaves": 4, "front": "left", "check": ["left"]}
+  ],
+  "posts": [],
+  "accents": [
+    {"room": "ldk", "side": "S", "mat": "accent"},
+    {"room": "bath", "side": "N", "mat": "stripe"},
+    {"room": "wc", "side": "N", "mat": "mosaic"}
+  ],
+  "kitchen": {"rect": [0, 100, 198.5, 197], "work": 65, "counter": 105, "top": 85},
+  "applianceSpace": {"name": "家電", "rect": [336, 62.5, 381, 142.5], "nook": [0, 143]},
+  "balcony": [-155, -11, -25, 394],
+  "lamps": [
+    {"at": [137, 345], "size": [50, 50], "power": 8},
+    {"at": [120, 46], "size": [90, 18], "power": 9, "h": 5},
+    {"at": [318, 190], "size": [24, 24], "power": 13, "h": 2},
+    {"at": [434, 363], "size": [46, 46], "power": 8},
+    {"at": [791, 361], "size": [46, 46], "power": 12},
+    {"at": [470, 191], "size": [26, 26], "power": 13, "h": 2},
+    {"at": [690, 191], "size": [26, 26], "power": 13, "h": 2},
+    {"at": [905, 191], "size": [26, 26], "power": 13, "h": 2},
+    {"at": [424, 72], "size": [40, 80], "power": 4.5, "h": 2},
+    {"at": [561, 74], "size": [90, 70], "power": 4.5, "h": 2},
+    {"at": [691, 72], "size": [50, 90], "power": 4.6, "h": 2},
+    {"at": [776, 72], "size": [50, 90], "power": 4.6, "h": 2},
+    {"at": [863, 109], "size": [56, 44], "power": 5.2, "h": 2},
+    {"at": [967, 109], "size": [60, 40], "power": 3.8, "h": 2},
+    {"at": [981, 254], "size": [60, 24], "power": 6, "h": 2},
+    {"at": [981, 338], "size": [56, 80], "power": 4.4, "h": 2},
+    {"at": [611, 298], "size": [40, 80], "power": 5, "h": 2},
+    {"at": [611, 424], "size": [40, 80], "power": 5, "h": 2}
+  ],
+  "pendants": [
+    {"at": [92, 181], "h0": 166, "h1": 186},
+    {"at": [150, 181], "h0": 166, "h1": 186}
+  ],
+  "wallGroups": [
+    {"id": "B", "rect": [-155, -11, -26, 394]},
+    {"id": "W", "rect": [-25, -22.5, 0, 509.5], "out": [-1, 0]},
+    {"id": "N", "rect": [0, -22.5, 815, 8.5], "out": [0, -1]},
+    {"id": "S", "rect": [0, 483, 953, 509.5], "out": [0, 1]},
+    {"id": "E2", "rect": [933, 396, 953, 483], "out": [1, 0]},
+    {"id": "S2", "rect": [953, 396, 1049.5, 402.5], "out": [0, 1]},
+    {"id": "E", "rect": [1024, 55.5, 1049.5, 402.5], "out": [1, 0]},
+    {"id": "N2", "rect": [815, -22.5, 1024, 75], "out": [0, -1]},
+    {"id": "ldk-r2", "rect": [274, 244, 289, 483]},
+    {"id": "r2-top", "rect": [274, 233, 580, 244]},
+    {"id": "closets", "rect": [580, 233, 649, 483]},
+    {"id": "shoe", "rect": [939, 233, 1024, 280]},
+    {"id": "r1-top", "rect": [649, 233, 939, 239]},
+    {"id": "r1-right", "rect": [933, 239, 1024, 396]},
+    {"id": "ldk-right", "rect": [381, 0, 388, 149]},
+    {"id": "ldk-entry", "rect": [381, 149, 388, 233]},
+    {"id": "nook", "rect": [316, 143, 381, 149]},
+    {"id": "wet-front", "rect": [388, 138.5, 1024, 149]},
+    {"id": "wet", "rect": [388, 0, 1024, 143.5]}
+  ],
+  "carry": {"entrance": 80, "hall": 84, "toLdk": [{"name": "LDKのドア", "width": 71}, {"name": "洋室②のドア", "width": 75}], "mattress": {"length": 195, "thick": 40}},
+  "routes": [
+    {"id": "kitchen", "label": "LDKの入口からキッチン", "from": [352, 190], "to": [24, 36, 176, 64]},
+    {"id": "balcony", "label": "LDKの入口からベランダの窓", "from": [352, 190], "to": [24, 232, 44, 332]},
+    {"id": "r2a", "label": "洋室②の入口からクローゼット（上）", "from": [527, 272], "to": [540, 262, 556, 336], "room": "r2"},
+    {"id": "r2b", "label": "洋室②の入口からクローゼット（下）", "from": [527, 272], "to": [540, 388, 556, 460], "room": "r2"},
+    {"id": "r1a", "label": "洋室①の入口からクローゼット", "from": [856, 268], "to": [890, 304, 908, 372], "room": "r1"}
+  ],
+  "furniture": {
+    "table": {
+      "name": "テーブル",
+      "sizes": [
+        {"id": "s", "label": "2人用（80×80）", "w": 80, "d": 80, "h": 72},
+        {"id": "m", "label": "4人掛けの標準（120×75）", "w": 120, "d": 75, "h": 72},
+        {"id": "l", "label": "ゆったり（140×80）", "w": 140, "d": 80, "h": 72}
+      ],
+      "size": "m",
+      "seats": 2,
+      "spots": [
+        {"id": "side", "label": "キッチンに直角", "at": {"cx": 137, "top": 197}, "rot": 90},
+        {"id": "along", "label": "キッチンに沿わせる", "at": {"cx": 137, "top": 197}, "rot": 0},
+        {"id": "back", "label": "奥の壁ぎわ", "at": {"cx": 137, "bottom": 483}, "rot": 0}
+      ]
+    },
+    "fridge": {
+      "name": "冷蔵庫",
+      "sizes": [
+        {"id": "s", "label": "300L台（60×60×185）", "w": 60, "d": 60, "h": 185},
+        {"id": "m", "label": "400L台（60×65×185）", "w": 60, "d": 65, "h": 185},
+        {"id": "l", "label": "500L台（65×70×185）", "w": 65, "d": 70, "h": 185},
+        {"id": "xl", "label": "550L前後（68.5×70×184）", "w": 68.5, "d": 70, "h": 184}
+      ],
+      "size": "m",
+      "spots": [
+        {"id": "nook", "label": "キッチンの奥（図の位置）", "at": {"right": 381, "top": 0}, "rot": 90},
+        {"id": "nook2", "label": "袖壁のとなり", "at": {"right": 381, "bottom": 143}, "rot": 90}
+      ]
+    },
+    "bed": {
+      "name": "ベッド",
+      "sizes": [
+        {"id": "s", "label": "脚つきマットレス（120×195）", "w": 120, "d": 195, "h": 45},
+        {"id": "m", "label": "フレームつき（125×205）", "w": 125, "d": 205, "h": 45},
+        {"id": "l", "label": "大きめのフレーム（130×210）", "w": 130, "d": 210, "h": 45}
+      ],
+      "size": "m",
+      "spots": [
+        {"id": "r1-left", "label": "洋室① 左の壁ぎわ", "at": {"left": 649, "bottom": 483}, "rot": 180},
+        {"id": "r1-window", "label": "洋室① 窓ぎわ", "at": {"left": 649, "bottom": 483}, "rot": 270},
+        {"id": "r2-window", "label": "洋室② 窓ぎわ", "at": {"left": 289, "bottom": 483}, "rot": 270},
+        {"id": "r2-left", "label": "洋室② 縦向き（引き戸側）", "at": {"left": 289, "bottom": 483}, "rot": 180, "tableOnly": true},
+        {"id": "r2-right", "label": "洋室② 縦向き（収納側）", "at": {"right": 580, "bottom": 483}, "rot": 180, "tableOnly": true}
+      ]
+    }
+  },
+  "eyes": [
+    {"id": "entry", "label": "LDKの入口", "room": "ldk", "at": [300, 186], "look": [70, 352]},
+    {"id": "kitchen", "label": "キッチン", "at": [150, 58], "look": [130, 400]},
+    {"id": "window", "label": "ベランダ側", "at": [36, 430], "look": [290, 130]},
+    {"id": "r1", "label": "洋室①", "room": "r1", "at": [905, 262], "look": [700, 430]},
+    {"id": "r2", "label": "洋室②", "room": "r2", "at": [552, 268], "look": [320, 430]},
+    {"id": "hall", "label": "廊下", "at": [985, 191], "look": [400, 191]}
+  ]
+}

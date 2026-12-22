@@ -1,0 +1,640 @@
+/* 部屋の3D（room3d.html）。色と文字は style.css の変数を使う */
+
+.r3-page .masthead {
+  padding-top: max(16px, env(safe-area-inset-top));
+}
+
+.r3-page .lede {
+  margin-bottom: 12px;
+}
+
+.r3 {
+  max-width: none;
+  padding: 0;
+}
+
+/* ---------- 3Dの画面 ---------- */
+
+.r3-stage {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  height: clamp(300px, 56vh, 600px);
+  height: clamp(300px, 56svh, 600px);
+  background: var(--bg);
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.r3-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#r3-gl {
+  touch-action: none;
+  cursor: grab;
+}
+
+#r3-gl.is-item {
+  cursor: move;
+}
+
+#r3-gl:focus-visible {
+  outline: 2px solid var(--shu);
+  outline-offset: -2px;
+}
+
+#r3-over {
+  pointer-events: none;
+}
+
+.r3-modes {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  padding: 3px;
+  gap: 2px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+
+.r3-modes button {
+  min-width: 58px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-2);
+  font: 700 13.5px/1 var(--gothic);
+  cursor: pointer;
+}
+
+.r3-modes button[aria-checked="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.r3-side {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  gap: 6px;
+}
+
+.r3-side button,
+.r3-eyes button {
+  min-height: 36px;
+  padding: 0 11px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 700 12.5px/1 var(--gothic);
+  cursor: pointer;
+}
+
+.r3-eyes {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 8px;
+  display: flex;
+  gap: 6px;
+  padding: 0 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.r3-eyes::-webkit-scrollbar {
+  display: none;
+}
+
+.r3-eyes[hidden] {
+  display: none;
+}
+
+.r3-eyes button {
+  flex: 0 0 auto;
+}
+
+.r3-eyes button[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+.r3-stage.is-in .r3-side {
+  bottom: 52px;
+}
+
+.r3-stage.is-in #r3-all {
+  display: none;
+}
+
+.r3-msg {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 54px;
+  margin: 0 auto;
+  width: fit-content;
+  max-width: calc(100% - 16px);
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 12.5px;
+  line-height: 1.55;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.r3-msg.show {
+  opacity: 1;
+}
+
+.r3-stage.is-in .r3-msg {
+  bottom: auto;
+  top: 60px;
+}
+
+.r3-stage.is-off .r3-modes,
+.r3-stage.is-off .r3-side {
+  display: none;
+}
+
+/* ---------- 操作 ---------- */
+
+.r3-panel {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 12px 16px max(32px, env(safe-area-inset-bottom));
+}
+
+.r3-panel:focus {
+  outline: none;
+}
+
+.r3-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.r3-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px 0 8px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 700 14px/1 var(--gothic);
+  cursor: pointer;
+}
+
+.r3-tab[aria-pressed="true"] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.r3-card {
+  margin-top: 12px;
+  padding: 14px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+}
+
+.r3-card [hidden] {
+  display: none;
+}
+
+.r3-card h2 {
+  margin: 0;
+  font: 700 18px/1.4 var(--heading);
+  letter-spacing: 0.03em;
+}
+
+.r3-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.r3-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--ink);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: 700 13.5px/1 var(--gothic);
+  cursor: pointer;
+}
+
+.r3-size {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.r3-size select,
+.r3-custom input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 16px/1.4 var(--gothic);
+}
+
+.r3-custom {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.r3-custom[hidden] {
+  display: none;
+}
+
+.r3-custom label {
+  display: grid;
+  gap: 2px;
+}
+
+.r3-custom span {
+  padding-bottom: 12px;
+}
+
+.r3-seats {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.r3-seats span {
+  width: 3em;
+  margin-right: 4px;
+}
+
+.r3-seats button {
+  min-width: 64px;
+  min-height: 40px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 14px/1 var(--gothic);
+  cursor: pointer;
+}
+
+.r3-seats button[aria-checked="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 700;
+}
+
+.r3-h3 {
+  margin: 14px 0 6px;
+  font: 700 13px/1.4 var(--gothic);
+}
+
+.r3-spots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.r3-spot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px 0 7px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 13.5px/1.2 var(--gothic);
+  cursor: pointer;
+}
+
+.r3-spot[aria-pressed="true"] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+  font-weight: 700;
+}
+
+.r3-lines,
+.r3-routes {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+}
+
+.r3-lines li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 0 10px;
+  align-items: start;
+  padding: 9px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.r3-lines .what {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.r3-lines .val {
+  font: 700 16px/1.45 var(--heading);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.r3-lines .note {
+  grid-column: 2 / -1;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.r3-lines li.near .val,
+.r3-routes .near .val {
+  color: var(--yamabuki);
+}
+
+.r3-lines li.ng .val,
+.r3-routes .ng .val {
+  color: var(--shu);
+}
+
+.r3-lines .tip {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  background: var(--ai-tint);
+  color: var(--ink);
+  font: 700 12px/1 var(--gothic);
+}
+
+.r3-nudge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.r3-nudge span {
+  margin-right: auto;
+}
+
+.r3-nudge button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 700 16px/1 var(--gothic);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.r3-more {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 12px;
+}
+
+.r3-sub {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--ink-2);
+}
+
+.r3-routes {
+  margin-top: 8px;
+}
+
+.r3-routes button {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 46px;
+  padding: 6px 6px 6px 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink);
+  font: 400 14px/1.5 var(--gothic);
+  text-align: left;
+  cursor: pointer;
+}
+
+.r3-routes button[aria-pressed="true"] {
+  background: var(--ai-tint);
+}
+
+.r3-routes .val {
+  font: 700 16px/1.4 var(--heading);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 置けるか一覧 */
+
+.r3-keys {
+  margin: 10px 0 4px;
+}
+
+.r3-matrix {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.r3-matrix caption {
+  padding-bottom: 4px;
+  text-align: left;
+  font: 700 14px/1.5 var(--gothic);
+  color: var(--ink);
+}
+
+.r3-matrix caption small {
+  margin-left: 6px;
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
+.r3-matrix th,
+.r3-matrix td {
+  padding: 5px 2px;
+  border-top: 1px solid var(--rule);
+  text-align: center;
+  font-weight: 400;
+}
+
+.r3-matrix thead th {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--ink-2);
+  vertical-align: bottom;
+}
+
+.r3-matrix tbody th {
+  text-align: left;
+  line-height: 1.45;
+}
+
+.r3-matrix button {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.r3-matrix .stamp-mini {
+  width: 28px;
+  height: 28px;
+  font-size: 12.5px;
+}
+
+.r3-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.r3-notes {
+  margin-top: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.r3-notes summary {
+  cursor: pointer;
+  padding: 4px 0;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.r3-notes ul {
+  margin: 8px 0 0;
+  padding-left: 1.2em;
+  line-height: 1.7;
+}
+
+.r3-notes li + li {
+  margin-top: 6px;
+}
+
+.r3-page .footnote {
+  color: var(--ink-2);
+}
+
+/* ---------- 広い画面：左に3D、右に操作 ---------- */
+
+@media (min-width: 900px) {
+  .r3-page .masthead {
+    max-width: none;
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+
+  .r3 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 420px;
+    align-items: start;
+  }
+
+  .r3-stage {
+    height: max(460px, calc(100vh - 126px));
+    border-right: 1px solid var(--rule);
+    border-bottom: 0;
+  }
+
+  .r3-panel {
+    margin: 0;
+    padding: 16px 24px 40px;
+  }
+
+  .r3-side button,
+  .r3-eyes button {
+    font-size: 13px;
+  }
+}
+
+/* 横向きのスマホ：左に3D、右に操作 */
+@media (min-width: 560px) and (max-width: 899px) and (max-height: 500px) {
+  .r3 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    align-items: start;
+  }
+
+  .r3-stage {
+    height: 100vh;
+    height: 100svh;
+    border-right: 1px solid var(--rule);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .r3-msg {
+    transition: none;
+  }
+}

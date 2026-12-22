@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#EEF1F4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#131B30" media="(prefers-color-scheme: dark)">
+  <title>部屋を3Dで試す｜中央線・京阪沿線の部屋さがし</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap">
+  <link rel="stylesheet" href="assets/style.css?v=20261222a">
+  <link rel="stylesheet" href="assets/room3d.css?v=20261222a">
+</head>
+<body class="r3-page" data-plan="data/room3d/honmachibashi.json">
+  <a class="skip" href="#panel">家具の操作へ移動</a>
+
+  <header class="masthead">
+    <nav class="crumbs" aria-label="ページ移動">
+      <a href="./">トップ</a>
+      <a href="properties.html">物件を見る</a>
+    </nav>
+    <h1>部屋を3Dで試す</h1>
+    <p class="lede" id="lede">部屋を読み込んでいます。</p>
+  </header>
+
+  <main class="r3">
+    <section class="r3-stage" id="stage" aria-label="部屋の3D">
+      <canvas id="r3-gl" tabindex="0" role="application" aria-label="部屋の3D。矢印キーで選んだ家具を1cmずつ動かし、Rキーで90度回します。"></canvas>
+      <canvas id="r3-over" aria-hidden="true"></canvas>
+      <div class="r3-modes" role="radiogroup" aria-label="見かた">
+        <button type="button" role="radio" aria-checked="true" data-mode="iso">立体</button>
+        <button type="button" role="radio" aria-checked="false" data-mode="top">真上</button>
+        <button type="button" role="radio" aria-checked="false" data-mode="in">室内</button>
+      </div>
+      <div class="r3-side">
+        <button type="button" id="r3-all">全体</button>
+        <button type="button" id="r3-doors" aria-pressed="false">扉を閉める</button>
+      </div>
+      <div class="r3-eyes" id="r3-eyes" role="group" aria-label="立つ場所" hidden></div>
+      <p class="r3-msg" id="r3-msg" role="status"></p>
+    </section>
+
+    <div class="r3-panel" id="panel" tabindex="-1">
+      <div class="r3-tabs" id="r3-tabs" role="group" aria-label="家具を選ぶ"></div>
+      <section class="r3-card" id="r3-card" aria-labelledby="r3-name">
+        <div class="r3-head">
+          <h2 id="r3-name"></h2>
+          <button type="button" class="r3-btn" id="r3-rot">90°回す</button>
+        </div>
+        <label class="r3-size"><span>大きさ</span><select id="r3-size"></select></label>
+        <div class="r3-custom" id="r3-custom" hidden>
+          <label>幅<input type="number" inputmode="decimal" id="r3-w" min="20" max="260" step="0.5"></label>
+          <label>奥行<input type="number" inputmode="decimal" id="r3-d" min="20" max="260" step="0.5"></label>
+          <label>高さ<input type="number" inputmode="decimal" id="r3-h" min="20" max="230" step="0.5"></label>
+          <span>cm</span>
+        </div>
+        <div class="r3-seats" id="r3-seats" role="radiogroup" aria-label="椅子の数" hidden>
+          <span>椅子</span>
+          <button type="button" role="radio" data-n="2">2脚</button>
+          <button type="button" role="radio" data-n="4">4脚</button>
+        </div>
+        <h3 class="r3-h3">置き場所の候補</h3>
+        <div class="r3-spots" id="r3-spots"></div>
+        <ul class="r3-lines" id="r3-lines"></ul>
+        <div class="r3-nudge" role="group" aria-label="1cmずつ動かす">
+          <span>1cmずつ動かす</span>
+          <button type="button" data-dir="left" aria-label="左へ1cm">←</button>
+          <button type="button" data-dir="up" aria-label="奥へ1cm">↑</button>
+          <button type="button" data-dir="down" aria-label="手前へ1cm">↓</button>
+          <button type="button" data-dir="right" aria-label="右へ1cm">→</button>
+        </div>
+        <button type="button" class="r3-btn r3-more" id="r3-add" hidden>もう1台のベッドを、別の部屋に置く</button>
+        <button type="button" class="linkish danger" id="r3-remove" hidden>2台目のベッドをはずす</button>
+      </section>
+
+      <section class="r3-card" aria-labelledby="h-table">
+        <h2 id="h-table">置けるか一覧</h2>
+        <p class="r3-sub">大きさと置き場所ごとの結果です。はんこを押すと、その置き方を3Dで見られます。</p>
+        <ul class="legend-keys r3-keys">
+          <li><span class="stamp-mini ok" aria-hidden="true">済</span>置ける</li>
+          <li><span class="stamp-mini near" aria-hidden="true">△</span>置けるが注意あり</li>
+          <li><span class="stamp-mini ng" aria-hidden="true">外</span>扉や収納をふさぐ</li>
+        </ul>
+        <div id="r3-matrix"></div>
+      </section>
+
+      <section class="r3-card" aria-labelledby="h-route">
+        <h2 id="h-route">通り道の幅</h2>
+        <p class="r3-sub">いまの配置で、いちばん狭い所の幅です。60cmあれば歩けます。押すと3Dに道を出します。</p>
+        <ul class="r3-routes" id="r3-routes"></ul>
+      </section>
+
+      <div class="r3-actions">
+        <button type="button" class="btn primary" id="r3-share">この配置のリンクを送る</button>
+        <button type="button" class="btn" id="r3-reset">はじめの配置に戻す</button>
+      </div>
+
+      <details class="r3-notes">
+        <summary>この3Dの前提と目安</summary>
+        <ul>
+          <li>寸法は改修図（縮尺1/50）から読み取った値です。仕上がりとは数cm違うことがあるので、家具を買う前に現地で測ってください。</li>
+          <li>図にない所は仮の値です。天井の高さ240cm、扉と窓の上端200cm、洋室の窓の下端90cm、キッチンの高さ85cm（ダイニング側の壁は105cm）、コンロと流しの位置、水まわりの器具の向き。</li>
+          <li>扉は引き戸として描いています。開き戸だったら当たる置き方には「△」を付けます。洋室②の収納2つは、どちらも洋室②に向いて開くものとして計算しています。</li>
+          <li>床・壁・建具の色は、同じ建物の<a href="https://www.homes.co.jp/archive/b-18484713/u-10386774/" target="_blank" rel="noopener noreferrer">別の部屋の写真（LIFULL HOME'S）</a>を参考にしました。この部屋の色とは違うことがあります。</li>
+          <li>空きの目安は、通路60cm、椅子を引く75cm、座っている人の後ろを通る100cm、ベッドの横50cm、クローゼットの前70cm、冷蔵庫の前90cmです。通路と椅子は<a href="https://allabout.co.jp/gm/gc/25563/2/" target="_blank" rel="noopener noreferrer">All About</a>、搬入の「本体＋10cm」は<a href="https://panasonic.jp/store/guide/price/reizo.html" target="_blank" rel="noopener noreferrer">パナソニック</a>の案内によります。</li>
+          <li>搬入は部屋の中の扉と廊下だけを見ています。エレベーターと共用廊下は別に確かめてください。</li>
+        </ul>
+      </details>
+      <p class="footnote" id="footnote"></p>
+    </div>
+  </main>
+
+  <noscript><p class="empty">このページの表示には JavaScript が必要です。</p></noscript>
+  <script src="assets/room3d-plan.js?v=20261222a" defer></script>
+  <script src="assets/room3d-gl.js?v=20261222a" defer></script>
+  <script src="assets/room3d.js?v=20261222a" defer></script>
+</body>
+</html>
