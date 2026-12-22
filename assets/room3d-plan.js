@@ -888,7 +888,7 @@
   /* 部屋の中の格子。壁までの距離は最初に1回だけ測る */
   function walkGrid(model) {
     if (model.grid) return model.grid;
-    const step = 4;
+    const step = 3;
     const place = model.plan.rooms.filter(r => r.place);
     let x1 = 0;
     let y1 = 0;
@@ -909,9 +909,9 @@
     return model.grid;
   }
 
-  /* 通り道の計算で邪魔になる物（家具と、しまった椅子） */
-  function walkObstacles(items, seats) {
-    const list = [];
+  /* 通り道の計算で邪魔になる物（家具・しまった椅子・閉めた引き戸） */
+  function walkObstacles(model, items, seats) {
+    const list = model.plan.openings.filter(o => o.kind === 'wide').map(o => o.rect);
     items.forEach(it => { if (!it.off) list.push(rectOf(it)); });
     (seats || []).forEach(s => {
       const h = CHAIR.w / 2;
@@ -922,101 +922,108 @@
     return list;
   }
 
-  /* from から to まで、いちばん広く通れる道と、その中の最も狭い幅 */
-  function route(model, items, seats, spec, wantPath) {
+  /* 格子の各点から、いちばん近い壁・家具までの距離 */
+  function clearance(model, items, seats) {
     const g = walkGrid(model);
-    const { step, nx, ny, wall } = g;
-    const obs = walkObstacles(items, seats);
-    const n = nx * ny;
-    const clr = new Float32Array(n);
-    const [fx, fy] = spec.from;
-    const goal = spec.to;
-    const soft = 42;          // 出発点と行き先から、この距離までは狭さを見ない
-    const free = 75;
-    for (let j = 0; j < ny; j++) {
-      for (let i = 0; i < nx; i++) {
-        const k = j * nx + i;
-        let d = wall[k];
+    const obs = walkObstacles(model, items, seats);
+    const clr = new Float32Array(g.wall.length);
+    for (let j = 0, k = 0; j < g.ny; j++) {
+      for (let i = 0; i < g.nx; i++, k++) {
+        let d = g.wall[k];
         if (d > 0) {
-          const x = (i + 0.5) * step;
-          const y = (j + 0.5) * step;
+          const x = (i + 0.5) * g.step;
+          const y = (j + 0.5) * g.step;
           for (let m = 0; m < obs.length && d > 0; m++) d = Math.min(d, rectDistance(obs[m], x, y));
-          /* 出発点と行き先のすぐそばは、壁ぎわに立つので狭さを見ない */
-          if (d >= 18 && d < free && (Math.hypot(x - fx, y - fy) < soft || rectDistance(goal, x, y) < soft)) d = free;
         }
         clr[k] = d;
       }
     }
-    const idx = (x, y) => Math.min(ny - 1, Math.max(0, Math.floor(y / step))) * nx + Math.min(nx - 1, Math.max(0, Math.floor(x / step)));
-    const start = idx(fx, fy);
-    const isGoal = k => {
-      const x = ((k % nx) + 0.5) * step;
-      const y = (Math.floor(k / nx) + 0.5) * step;
-      return x >= goal[0] && x <= goal[2] && y >= goal[1] && y <= goal[3];
-    };
-    /* 広い順にたどる */
-    const Q = 2;
-    const cap = 240;
+    return { clr, all: model.blocked.concat(obs) };
+  }
+
+  function cellsIn(g, r) {
+    const out = [];
+    for (let j = Math.max(0, Math.floor(r[1] / g.step)); j < Math.min(g.ny, r[3] / g.step); j++) {
+      for (let i = Math.max(0, Math.floor(r[0] / g.step)); i < Math.min(g.nx, r[2] / g.step); i++) out.push(j * g.nx + i);
+    }
+    return out;
+  }
+
+  /* 範囲 from から範囲 to まで、いちばん広く通れる道をさがし、その中で最も狭い所の幅を測る */
+  function route(model, field, spec) {
+    const g = walkGrid(model);
+    const { step, nx, ny } = g;
+    const { clr, all } = field;
+    const n = nx * ny;
+    const from = cellsIn(g, spec.from);
+    const goals = new Set(cellsIn(g, spec.to));
+
+    /* 広い順にたどる：着いたときの値が、その道の最も狭い所 */
+    const Q = 4;
+    const cap = 400;
     const buckets = Array.from({ length: cap + 1 }, () => []);
     const width = new Float32Array(n).fill(-1);
-    const prev = new Int32Array(n).fill(-1);
     const key = v => Math.min(cap, Math.floor(v * Q));
-    width[start] = clr[start];
-    buckets[key(clr[start])].push(start);
-    let end = -1;
-    for (let b = cap; b >= 0 && end < 0; b--) {
+    from.forEach(k => { if (clr[k] > 0) { width[k] = clr[k]; buckets[key(clr[k])].push(k); } });
+    let need = 0;
+    for (let b = cap; b > 0 && !need; b--) {
       while (buckets[b].length) {
         const k = buckets[b].pop();
-        if (key(width[k]) !== b || width[k] <= 0) continue;
-        if (isGoal(k)) { end = k; break; }
+        if (key(width[k]) !== b) continue;
+        if (goals.has(k)) { need = width[k]; break; }
         const i = k % nx;
-        const j = (k - i) / nx;
-        for (let q = 0; q < 4; q++) {
-          const a = i + (q === 0 ? 1 : q === 1 ? -1 : 0);
-          const c = j + (q === 2 ? 1 : q === 3 ? -1 : 0);
-          if (a < 0 || c < 0 || a >= nx || c >= ny) continue;
-          const m = c * nx + a;
+        const around = [i + 1 < nx ? k + 1 : -1, i > 0 ? k - 1 : -1, k + nx < n ? k + nx : -1, k - nx];
+        around.forEach(m => {
+          if (m < 0) return;
           const w = Math.min(width[k], clr[m]);
-          if (w > width[m]) { width[m] = w; prev[m] = k; buckets[Math.min(b, key(w))].push(m); }
-        }
+          if (w > width[m] && w > 0) { width[m] = w; buckets[key(w)].push(m); }
+        });
       }
     }
-    if (end < 0) return { id: spec.id, label: spec.label, width: 0, level: 'ng', path: [] };
+    if (!need) return { id: spec.id, label: spec.label, width: 0, level: 'ng', path: [], pinch: null };
 
-    /* 最も狭い所を見つけて、両側の物の間を正確に測る */
-    let k = end;
-    let low = { v: 1e9, k: end };
-    while (k >= 0) { if (clr[k] < low.v) low = { v: clr[k], k }; k = prev[k]; }
-    const lx = ((low.k % nx) + 0.5) * step;
-    const ly = (Math.floor(low.k / nx) + 0.5) * step;
-    const all = model.blocked.concat(obs);
-    let exact = low.v * 2;
-    let pinch = null;
-    if (low.v < free - 0.01) {
-      let a = null;
-      all.forEach(r => { const d = rectDistance(r, lx, ly); if (!a || d < a.d) a = { d, r }; });
-      const near = r => [Math.min(Math.max(lx, r[0]), r[2]), Math.min(Math.max(ly, r[1]), r[3])];
-      const pa = near(a.r);
-      const ua = [(lx - pa[0]) / (a.d || 1), (ly - pa[1]) / (a.d || 1)];
-      let bOpp = null;
-      all.forEach(r => {
-        const d = rectDistance(r, lx, ly);
-        if (r === a.r || d <= 0) return;
-        const pb = near(r);
-        const dot = ((pb[0] - lx) * ua[0] + (pb[1] - ly) * ua[1]) / d;
-        if (dot < 0.5) return;
-        if (!bOpp || d < bOpp.d) bOpp = { d, r, p: pb };
-      });
-      if (bOpp) {
-        exact = rectGap(a.r, bOpp.r) || exact;
-        const line = gapLine(a.r, bOpp.r, lx, ly);
-        pinch = line;
-      }
-    } else exact = Math.min(exact, 2 * low.v);
+    /* その広さを保てる所だけを通る、いちばん自然な道 */
+    const cells = walkPath(g, clr, from, goals, need - 0.3, spec);
+    const xy = k => [((k % nx) + 0.5) * step, (Math.floor(k / nx) + 0.5) * step];
+    /* 道の上を1cmきざみで見て、最も狭い所をさがす */
+    let [lx, ly] = xy(cells[0]);
+    let v = 1e9;
+    const look = (x, y) => {
+      let d2 = 1e9;
+      for (let m = 0; m < all.length && d2 > 0; m++) d2 = Math.min(d2, rectDistance(all[m], x, y));
+      if (d2 < v) { v = d2; lx = x; ly = y; }
+    };
+    cells.forEach((k, i) => {
+      const [x, y] = xy(k);
+      const [px, py] = xy(cells[Math.max(0, i - 1)]);
+      for (let t = 1; t <= step; t++) look(px + (x - px) * t / step, py + (y - py) * t / step);
+    });
+
+    /* 最も狭い所で、いちばん近い物と、その反対側でいちばん近い物の間を正確に測る。
+       本当の幅は、格子で測った値から格子1.5目ぶん上までの間にある。外れたら格子の値（狭め）を使う */
+    let exact = v * 2;
+    const near = all.map(r => {
+      const p = [Math.min(Math.max(lx, r[0]), r[2]), Math.min(Math.max(ly, r[1]), r[3])];
+      return { r, p, d: Math.hypot(p[0] - lx, p[1] - ly) };
+    }).sort((p, q) => p.d - q.d);
+    const one = near[0];
+    const ux = (lx - one.p[0]) / (one.d || 1);
+    const uy = (ly - one.p[1]) / (one.d || 1);
+    const two = near.find(q => q !== one && q.d > 0 && ((q.p[0] - lx) * ux + (q.p[1] - ly) * uy) / q.d > 0.4);
+    const gap = two ? rectGap(one.r, two.r) : 0;
+    let pinch = [one.p, [lx + ux * v, ly + uy * v]];
+    if (two && gap > exact - 0.5 && gap < exact + step * 1.5) {
+      exact = gap;
+      pinch = gapLine(one.r, two.r, lx, ly);
+    }
     const level = exact >= RULE.pass ? 'ok' : exact >= RULE.passNear ? 'near' : 'ng';
-    const res = { id: spec.id, label: spec.label, width: exact, wide: low.v >= free - 0.01, level, pinch };
-    if (wantPath) res.path = drawPath(g, clr, start, end, Math.min(low.v, 40));
-    return res;
+
+    /* 見せるために角を丸める */
+    let path = cells.map(xy);
+    for (let t = 0; t < 4; t++) {
+      path = path.map((p, i) => i && i < path.length - 1 ? [(path[i - 1][0] + 2 * p[0] + path[i + 1][0]) / 4, (path[i - 1][1] + 2 * p[1] + path[i + 1][1]) / 4] : p);
+    }
+    return { id: spec.id, label: spec.label, width: exact, level, pinch, path };
   }
 
   /* 2つの長方形の間の、いちばん短い線 */
@@ -1036,55 +1043,65 @@
     return [p, q];
   }
 
-  /* 見せるための道：広い所を好む最短路 */
-  function drawPath(g, clr, start, end, need) {
+  /* 広い所を好む最短路（ダイクストラ法） */
+  function walkPath(g, clr, from, goals, need, spec) {
     const { nx, ny, step } = g;
     const n = nx * ny;
     const cost = new Float64Array(n).fill(1e9);
     const prev = new Int32Array(n).fill(-1);
-    const heap = [[0, start]];
-    cost[start] = 0;
-    const up = i => { while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
-    const down = () => {
-      let i = 0;
-      for (;;) {
-        let s = i;
-        const l = 2 * i + 1;
-        if (l < heap.length && heap[l][0] < heap[s][0]) s = l;
-        if (l + 1 < heap.length && heap[l + 1][0] < heap[s][0]) s = l + 1;
-        if (s === i) break;
-        [heap[s], heap[i]] = [heap[i], heap[s]];
-        i = s;
+    const heap = [];
+    const push = (c, k) => {
+      let i = heap.push([c, k]) - 1;
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (heap[p][0] <= heap[i][0]) break;
+        [heap[p], heap[i]] = [heap[i], heap[p]];
+        i = p;
       }
     };
-    while (heap.length) {
-      const [c, k] = heap[0];
+    const pop = () => {
+      const top = heap[0];
       const last = heap.pop();
-      if (heap.length) { heap[0] = last; down(); }
+      if (heap.length) {
+        heap[0] = last;
+        for (let i = 0; ;) {
+          let s = i;
+          const l = 2 * i + 1;
+          if (l < heap.length && heap[l][0] < heap[s][0]) s = l;
+          if (l + 1 < heap.length && heap[l + 1][0] < heap[s][0]) s = l + 1;
+          if (s === i) break;
+          [heap[s], heap[i]] = [heap[i], heap[s]];
+          i = s;
+        }
+      }
+      return top;
+    };
+    /* 範囲のまん中から離れるほど少し損にして、端を自然な所にする */
+    const off = (k, r) => Math.hypot(((k % nx) + 0.5) * step - mid(r[0], r[2]), (Math.floor(k / nx) + 0.5) * step - mid(r[1], r[3])) / step;
+    from.forEach(k => { if (clr[k] >= need) { cost[k] = off(k, spec.from); push(cost[k], k); } });
+    while (heap.length) {
+      const [c, k] = pop();
       if (c > cost[k]) continue;
-      if (k === end) break;
       const i = k % nx;
       const j = (k - i) / nx;
       for (let b = -1; b <= 1; b++) {
         for (let a = -1; a <= 1; a++) {
-          if (!a && !b) continue;
           const x = i + a;
           const y = j + b;
-          if (x < 0 || y < 0 || x >= nx || y >= ny) continue;
+          if ((!a && !b) || x < 0 || y < 0 || x >= nx || y >= ny) continue;
           const m = y * nx + x;
-          if (clr[m] < need - 0.6) continue;
+          if (clr[m] < need) continue;
           const d = c + (a && b ? 1.4142 : 1) * (1 + 24 / Math.max(6, clr[m]));
-          if (d < cost[m]) { cost[m] = d; prev[m] = k; heap.push([d, m]); up(heap.length - 1); }
+          if (d < cost[m]) { cost[m] = d; prev[m] = k; push(d, m); }
         }
       }
     }
-    const pts = [];
-    for (let k = end; k >= 0; k = prev[k]) pts.push([((k % nx) + 0.5) * step, (Math.floor(k / nx) + 0.5) * step]);
-    pts.reverse();
-    /* なめらかにする */
-    let out = pts;
-    for (let t = 0; t < 3; t++) out = out.map((p, i) => i && i < out.length - 1 ? [(out[i - 1][0] + 2 * p[0] + out[i + 1][0]) / 4, (out[i - 1][1] + 2 * p[1] + out[i + 1][1]) / 4] : p);
-    return out;
+    let end = -1;
+    let best = 1e9;
+    goals.forEach(k => { const c = cost[k] + 2 * off(k, spec.to); if (cost[k] < 1e9 && c < best) { best = c; end = k; } });
+    const out = [];
+    for (let k = end; k >= 0; k = prev[k]) out.push(k);
+    return out.reverse();
   }
 
   /* ---------- まとめて判定 ---------- */
@@ -1208,7 +1225,10 @@
       const lines = itemLines(model, items, it, openings);
       out.items[it.id] = { lines, level: worst(lines.filter(l => l.level !== 'info')) };
     });
-    if (!o.quick) out.routes = (model.plan.routes || []).map(s => route(model, items, seats, s, o.path === s.id));
+    if (!o.quick && model.plan.routes) {
+      const field = clearance(model, items, seats);
+      out.routes = model.plan.routes.map(s => route(model, field, s));
+    }
     return out;
   }
 
@@ -1227,6 +1247,6 @@
   return {
     RULE, LIGHT, COL, CHAIR, FRONT, prepare, buildStatic, doorLeaf, faceList, packLight, fingerprint,
     sizeOf, rectOf, placeAt, fits, settle, snap, walkTo, gaps, gapAt, chooseSeats, seatSlots, openingChecks,
-    route, check, trySpot, roomAt, worst, cm, inRect
+    clearance, route, check, trySpot, roomAt, worst, cm, inRect
   };
 });

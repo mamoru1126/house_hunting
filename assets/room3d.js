@@ -356,7 +356,7 @@
           c.stroke();
         });
       }
-      if (rt.pinch) used.push(measure(c, at(rt.pinch[0][0], rt.pinch[0][1], 3), at(rt.pinch[1][0], rt.pinch[1][1], 3), RP.cm(rt.width), rt.level === 'ok' ? '#1D2B4F' : '#CF3A2B', font));
+      if (rt.pinch && rt.width < 120) used.push(measure(c, at(rt.pinch[0][0], rt.pinch[0][1], 3), at(rt.pinch[1][0], rt.pinch[1][1], 3), RP.cm(rt.width), rt.level === 'ok' ? '#1D2B4F' : '#CF3A2B', font));
     }
 
     /* 部屋の名前（寸法の数字と重なるときは出さない） */
@@ -438,7 +438,7 @@
 
   function refresh(quick) {
     const old = result.routes;
-    result = RP.check(model, items, { quick, path: route });
+    result = RP.check(model, items, { quick });
     if (quick) result.routes = old;
     if (view) view.setItems(items, result.seats);
     showTabs();
@@ -497,7 +497,7 @@
 
   function showRoutes() {
     const html = result.routes.map(r => '<li class="' + r.level + '"><button type="button" data-route="' + r.id + '" aria-pressed="' + (r.id === route) + '">' +
-      stamp(r.level) + '<span>' + esc(r.label) + '</span><span class="val">' + (r.width <= 0 ? '通れない' : r.width >= 150 ? '150cm以上' : RP.cm(r.width)) + '</span></button></li>').join('');
+      stamp(r.level) + '<span>' + esc(r.label) + '</span><span class="val">' + (r.width <= 0 ? '通れない' : r.width >= 120 ? '120cm以上' : RP.cm(r.width)) + '</span></button></li>').join('');
     if (el.routes.dataset.html !== html) { el.routes.innerHTML = html; el.routes.dataset.html = html; }
   }
 
@@ -892,11 +892,11 @@
     el.routes.addEventListener('click', e => {
       const b = e.target.closest('button');
       if (!b) return;
-      route = route === b.dataset.route ? null : b.dataset.route;
       const spec = plan.routes.find(r => r.id === b.dataset.route);
+      const on = b.getAttribute('aria-pressed') === 'true';
       if (mode === 'in') setMode('iso');
-      if (spec) route = b.getAttribute('aria-pressed') === 'true' ? null : spec.id;
-      goTo(spec.room || 'ldk');
+      route = on ? null : spec.id;
+      goTo(spec.room);
       refresh();
     });
     $('r3-matrix').addEventListener('click', e => {
@@ -965,9 +965,14 @@
       if (window.console) console.error(e);
     }
     if (!view) {
-      el.stage.classList.add('is-off');
-      say('この端末では3Dを表示できません。下の一覧で結果を確かめられます。', 0);
-      return;
+      /* 3Dが使えない端末では、真上の図だけにする（一度3Dを試したキャンバスは使い回せない） */
+      const c = el.gl.cloneNode(false);
+      el.gl.replaceWith(c);
+      el.gl = c;
+      view = new RV.FlatView(c, model);
+      mode = 'top';
+      el.stage.classList.add('is-flat');
+      goTo(focus, { jump: true });
     }
     if (light) view.setLight(light);
     view.setItems(items, result.seats);
@@ -996,7 +1001,8 @@
     bindPanel();
     bindStage();
     $('r3-all').hidden = true;
-    if (view) say('家具はなぞって動かせます。空いている所をなぞると回り、2本指で拡大します。', 6000);
+    if (el.stage.classList.contains('is-flat')) say('この端末では3Dを表示できないため、真上からの図で表示しています。', 6000);
+    else say('家具はなぞって動かせます。空いている所をなぞると回り、2本指で拡大します。', 6000);
     document.addEventListener('pointerdown', () => say(''), { once: true, capture: true });
 
     new ResizeObserver(resize).observe(el.stage);

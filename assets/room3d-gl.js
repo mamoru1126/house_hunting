@@ -1084,5 +1084,87 @@ void main() {
     return { x: (x / w + 1) / 2 * width, y: (1 - y / w) / 2 * height, front: w > 1 };
   };
 
-  global.RoomView = { View, basis, multiply };
+  /* ---------- 3Dが使えない端末：真上からの図だけを描く ---------- */
+
+  function FlatView(canvas, model) {
+    this.canvas = canvas;
+    this.c = canvas.getContext('2d');
+    this.model = model;
+    this.items = [];
+    this.seats = [];
+    this.cut = new Float32Array(GROUPS);
+    this.cutTo = new Float32Array(GROUPS);
+  }
+  FlatView.prototype.project = View.prototype.project;
+  FlatView.prototype.setLight = () => false;
+  FlatView.prototype.setItems = function (items, seats) { this.items = items; this.seats = seats || []; };
+  FlatView.prototype.draw = function (cam, opt) {
+    const c = this.c;
+    const W = this.canvas.width;
+    const H = this.canvas.height;
+    const { plan, cells } = this.model;
+    this.vp = multiply(perspective(cam.fov, W / H, cam.near, cam.far), viewMatrix(cam.eye, basis(cam.yaw, cam.pitch)));
+    const css = v => 'rgb(' + v.map(q => Math.round(q)).join(',') + ')';
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = css(opt.background.map(v => v * 255));
+    c.fillRect(0, 0, W, H);
+    const shape = (pts, col) => {
+      c.beginPath();
+      pts.forEach((p, k) => { const q = this.project([p[0], 0, p[1]], W, H); if (k) c.lineTo(q.x, q.y); else c.moveTo(q.x, q.y); });
+      c.closePath();
+      c.fillStyle = col;
+      c.fill();
+      c.strokeStyle = col;             // 境目のすき間を消す
+      c.lineWidth = 1;
+      c.stroke();
+    };
+    const rect = (r, col) => shape([[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]], col);
+    const FLOOR = { wood: '#F2EDE3', tile: '#DED2C2', marble: '#4A4A4E', bath: '#F6F4EF', plain: '#F6F4EF' };
+    const WALL = '#686B72';
+    const BROWN = '#4A3429';
+    if (plan.balcony) rect(plan.balcony, '#C9CBCB');
+    plan.rooms.forEach(r => r.rects.forEach(q => rect(q, FLOOR[r.floor])));
+    cells.forEach(q => { if (q.type === 'wall') rect(q.rect, WALL); });
+    plan.openings.forEach(o => {
+      const r = o.rect;
+      const x = (r[2] - r[0]) > (r[3] - r[1]);
+      if (['sash', 'glassdoor', 'window'].includes(o.kind)) rect(r, '#8FBAD8');
+      else if (['closed', 'closet', 'entrance', 'bathdoor'].includes(o.kind)) rect(r, BROWN);
+      else rect(r, FLOOR.wood);
+      if (o.kind === 'closet') rect(x ? [r[0], r[1], r[2], r[1] + 3] : [r[0], r[1], r[0] + 3, r[3]], BROWN);
+      if (o.kind === 'door') {
+        const f = o.frame;
+        rect(x ? [r[0], r[1], r[0] + f, r[3]] : [r[0], r[1], r[2], r[1] + f], BROWN);
+        rect(x ? [r[2] - f, r[1], r[2], r[3]] : [r[0], r[3] - f, r[2], r[3]], BROWN);
+      }
+    });
+    const k = plan.kitchen;
+    rect([k.rect[0], k.rect[1], k.rect[2], k.rect[1] + k.work], '#C9CCCE');
+    rect([k.rect[0], k.rect[1] + k.work, k.rect[2], k.rect[3]], BROWN);
+    rect([k.rect[0] + 9, k.rect[1] + 7, k.rect[0] + 69, k.rect[1] + 54], '#2A2A2C');
+    rect([k.rect[0] + 116, k.rect[1] + 9, k.rect[0] + 180, k.rect[1] + 52], '#9EA2A5');
+    /* 家具：中心と向きから四角を置く */
+    const part = (it, x0, y0, x1, y1, col) => {
+      const a = it.rot * Math.PI / 180;
+      const cs = Math.cos(a);
+      const sn = Math.sin(a);
+      shape([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(p => [it.x + p[0] * cs - p[1] * sn, it.y + p[0] * sn + p[1] * cs]), col);
+    };
+    this.seats.forEach(s => part(s, -21, -22, 21, 22, '#D9D3C7'));
+    this.items.forEach(it => {
+      if (it.off) return;
+      const w = it.w / 2;
+      const d = it.d / 2;
+      if (it.type === 'table') part(it, -w, -d, w, d, '#CDA476');
+      if (it.type === 'fridge') { part(it, -w, -d, w, d, '#B9BBBB'); part(it, -w, d - 6, w, d, '#8E9192'); }
+      if (it.type === 'bed') {
+        part(it, -w, -d, w, d, '#CDA476');
+        part(it, -w + 3, -d + 5, w - 3, d - 3, '#FAF8F4');
+        part(it, -w + 2, -d + it.d * 0.33, w - 2, d - 2, '#9EADBE');
+        part(it, -32, -d + 10, 32, -d + 48, '#E9E6DF');
+      }
+    });
+  };
+
+  global.RoomView = { View, FlatView, basis, multiply };
 })(window);

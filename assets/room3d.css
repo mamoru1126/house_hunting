@@ -173,8 +173,8 @@
   top: 60px;
 }
 
-.r3-stage.is-off .r3-modes,
-.r3-stage.is-off .r3-side {
+.r3-stage.is-flat .r3-modes,
+.r3-stage.is-flat #r3-doors {
   display: none;
 }
 
