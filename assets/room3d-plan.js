@@ -506,7 +506,7 @@
     put(a0, t0, 0.8, a1, t1, h, 'wood', COL.wood);
     for (let k = 0; k < 5; k++) {
       const y = h * (0.12 + 0.19 * k);
-      put(a0 + (a1 - a0) * 0.18, t0 - 0.25, y, a1 - 3, t1 + 0.25, y + 0.7, 'metal', COL.silver, { nocap: true });
+      put(a0 + (a1 - a0) * 0.18, t0 - 0.08, y, a1 - 3, t1 + 0.08, y + 1.2, 'metal', COL.silver, { nocap: true });
     }
     put(a0 + 5, t0 - 0.5, 92, a0 + 7.4, t1 + 0.5, 106, 'metal', COL.silver, { nocap: true });
   }
@@ -612,32 +612,34 @@
     return isFree(forbidden(model, items, it), it.x, it.y);
   }
 
-  /* 行きたい所にいちばん近い、ぶつからない位置を返す（なければ null） */
-  function settle(model, items, it, x, y, limit) {
-    const fb = forbidden(model, items, it);
-    const max = (limit || 600) ** 2;
+  /* (x, y) にいちばん近い、どの範囲にも入らない点（なければ null）。ok を渡すと、それに合う点だけを選ぶ */
+  function nearestFree(fb, x, y, limit, ok) {
+    const can = (a, b) => isFree(fb, a, b) && (!ok || ok(a, b));
+    if (can(x, y)) return [x, y];
     let best = null;
-    let bestD = max;
-    if (isFree(fb, x, y)) best = [x, y];
-    else {
-      const near = fb.filter(r => r[0] < x + 700 && r[2] > x - 700 && r[1] < y + 700 && r[3] > y - 700);
-      const vx = [x];
-      const vy = [y];
-      near.forEach(r => { vx.push(r[0], r[2]); vy.push(r[1], r[3]); });
-      vx.sort((a, b) => Math.abs(a - x) - Math.abs(b - x));
-      vy.sort((a, b) => Math.abs(a - y) - Math.abs(b - y));
-      for (let i = 0; i < vx.length; i++) {
-        const dx = (vx[i] - x) ** 2;
-        if (dx >= bestD) break;
-        for (let j = 0; j < vy.length; j++) {
-          const dd = dx + (vy[j] - y) ** 2;
-          if (dd >= bestD) break;
-          if (isFree(fb, vx[i], vy[j])) { best = [vx[i], vy[j]]; bestD = dd; break; }
-        }
+    let bestD = limit ** 2;
+    const near = fb.filter(r => r[0] < x + 700 && r[2] > x - 700 && r[1] < y + 700 && r[3] > y - 700);
+    const vx = [x];
+    const vy = [y];
+    near.forEach(r => { vx.push(r[0], r[2]); vy.push(r[1], r[3]); });
+    vx.sort((a, b) => Math.abs(a - x) - Math.abs(b - x));
+    vy.sort((a, b) => Math.abs(a - y) - Math.abs(b - y));
+    for (let i = 0; i < vx.length; i++) {
+      const dx = (vx[i] - x) ** 2;
+      if (dx >= bestD) break;
+      for (let j = 0; j < vy.length; j++) {
+        const dd = dx + (vy[j] - y) ** 2;
+        if (dd >= bestD) break;
+        if (can(vx[i], vy[j])) { best = [vx[i], vy[j]]; bestD = dd; break; }
       }
     }
-    if (!best) return null;
-    return { x: best[0], y: best[1] };
+    return best;
+  }
+
+  /* 行きたい所にいちばん近い、ぶつからない位置を返す（なければ null） */
+  function settle(model, items, it, x, y, limit) {
+    const p = nearestFree(forbidden(model, items, it), x, y, limit || 600);
+    return p && { x: p[0], y: p[1] };
   }
 
   /* 壁や家具のそばではぴったり寄せる */
@@ -689,6 +691,13 @@
     });
     if (stop < 1) stop = Math.max(0, stop - 2 / len);
     return [from[0] + dx * stop, from[1] + dy * stop];
+  }
+
+  /* p に立てなければ（家具が来たときなど）、同じ部屋でいちばん近い立てる所を返す */
+  function standAt(model, items, p) {
+    const fb = model.shut.concat(items.filter(i => !i.off).map(rectOf)).map(widen);
+    const room = roomAt(model, p[0], p[1]);
+    return nearestFree(fb, p[0], p[1], 500, (x, y) => roomAt(model, x, y) === room) || p;
   }
 
   /* 行きたい所 goal との間に扉があって、その手前 at で止まったか */
@@ -764,9 +773,16 @@
     return out;
   }
 
-  /* 椅子を引きやすい所を選ぶ（向かい合わせ、長い辺を優先） */
+  /* 椅子の並べ方を決める。机の向きに合わせた並び（長い辺で向かい合う。正方形なら机の前と後ろ）を基本にして、
+     それでは引きにくいときだけ、引きやすい別の並びにする */
   function chooseSeats(model, items, table, count) {
     const slots = seatSlots(model, items, table).filter(s => s.gap >= CHAIR.out + 4);
+    const across = (table.w >= table.d) !== (table.rot % 180 !== 0) ? ['top', 'bottom'] : ['left', 'right'];
+    const twin = slots.some(s => s.side === across[0] && s.k === 'a') || slots.some(s => s.side === across[1] && s.k === 'a');
+    const plain = count < 4 ? across.map(v => [v, 'mid'])
+      : twin ? across.flatMap(v => [[v, 'a'], [v, 'b']]) : Object.keys(SIDE).map(v => [v, 'mid']);
+    const own = plain.map(([v, k]) => slots.find(s => s.side === v && s.k === k));
+    const ease = list => RANK[level(Math.min(...list.map(s => s.gap)), RULE.chair, RULE.chairNear)];
     const opposite = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' };
     let best = null;
     /* 後ろを通れるだけ空いていれば、それ以上の広さは比べない */
@@ -794,7 +810,37 @@
       }
     };
     visit(0, []);
-    return { seats: best ? best.seats : [], wanted: count };
+    let seats = best ? best.seats : [];
+    if (own.every(Boolean) && (seats.length < count || ease(own) <= ease(seats))) seats = own;
+    return { seats: pullOut(seats), wanted: count };
+  }
+
+  const chairRect = s => {
+    const [w, d] = s.rot % 180 === 0 ? [CHAIR.w, CHAIR.d] : [CHAIR.d, CHAIR.w];
+    return [s.x - w / 2, s.y - d / 2, s.x + w / 2, s.y + d / 2];
+  };
+
+  /* 小さい机で、となり合う辺の椅子どうしが机の下でぶつかるときは、浅くしまう */
+  function pullOut(seats) {
+    const clash = list => {
+      const out = [0, 0];                 // ぶつかりの、短いほうと長いほうの最大
+      list.forEach((a, i) => list.slice(i + 1).forEach(b => {
+        const [p, q] = [chairRect(a), chairRect(b)];
+        const x = overlap(p[0], p[2], q[0], q[2]);
+        const y = overlap(p[1], p[3], q[1], q[3]);
+        if (x > 0 && y > 0) { out[0] = Math.max(out[0], Math.min(x, y)); out[1] = Math.max(out[1], Math.max(x, y)); }
+      }));
+      return out;
+    };
+    const shift = by => seats.map(s => {
+      const [dx, dy] = SIDE[s.side];
+      const v = Math.max(0, Math.min(by, s.gap - CHAIR.out - 1));
+      return Object.assign({}, s, { x: s.x + dx * v, y: s.y + dy * v });
+    });
+    const [low, high] = clash(seats);
+    if (!low) return seats;
+    const a = shift(low + 0.5);
+    return clash(a)[0] ? shift(high + 0.5) : a;
   }
 
   /* ---------- 扉・窓・収納の前 ---------- */
@@ -863,6 +909,13 @@
         else put('ok', f.min, cm(f.min), '出入りできる');
       }
     }));
+    /* キッチンに立つ場所（流しとコンロの前） */
+    const k = frontDepth(items, { rect: model.plan.kitchen.rect }, 'top', 100);
+    if (k.by) {
+      const lv = level(k.min, RULE.pass, RULE.passNear);
+      const some = lv === 'ng' && widestRun(k.depths, k.step, RULE.pass) >= k.width * 0.5;
+      out.push({ id: 'kitchen', item: k.by, level: some ? 'near' : lv, value: k.min, text: cm(k.min), label: 'キッチンに立つ場所', note: some ? '半分ほどしか使えない' : lv === 'ok' ? '立って使える' : lv === 'near' ? '立つと狭い（目安60cm）' : '立てない' });
+    }
     return out;
   }
 
@@ -908,12 +961,7 @@
   function walkObstacles(items, seats) {
     const list = [];
     items.forEach(it => { if (!it.off) list.push(rectOf(it)); });
-    (seats || []).forEach(s => {
-      const h = CHAIR.w / 2;
-      const k = CHAIR.d / 2;
-      const flip = s.rot % 180 !== 0;
-      list.push(flip ? [s.x - k, s.y - h, s.x + k, s.y + h] : [s.x - h, s.y - k, s.x + h, s.y + k]);
-    });
+    (seats || []).forEach(s => list.push(chairRect(s)));
     return list;
   }
 
@@ -1250,7 +1298,7 @@
 
   return {
     RULE, LIGHT, COL, CHAIR, FRONT, prepare, buildStatic, packLight, fingerprint,
-    sizeOf, rectOf, placeAt, fits, settle, snap, walkTo, doorBetween, gaps, gapAt, chooseSeats, seatSlots, openingChecks,
+    sizeOf, rectOf, placeAt, fits, settle, snap, walkTo, standAt, doorBetween, gaps, gapAt, chooseSeats, seatSlots, openingChecks,
     clearance, route, check, trySpot, roomAt, worst, cm, inRect
   };
 });

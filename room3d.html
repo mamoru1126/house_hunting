@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap">
-  <link rel="stylesheet" href="assets/style.css?v=20261222e">
-  <link rel="stylesheet" href="assets/room3d.css?v=20261222e">
+  <link rel="stylesheet" href="assets/style.css?v=20261222f">
+  <link rel="stylesheet" href="assets/room3d.css?v=20261222f">
 </head>
 <body class="r3-page" data-plan="data/room3d/honmachibashi.json">
   <a class="skip" href="#panel">家具の操作へ移動</a>
@@ -34,6 +34,7 @@
         <button type="button" role="radio" aria-checked="false" data-mode="top">真上</button>
         <button type="button" role="radio" aria-checked="false" data-mode="in">室内</button>
       </div>
+      <button type="button" class="r3-rot" id="r3-rot"><span id="r3-rot-name">テーブル</span>を90°回す</button>
       <div class="r3-side">
         <button type="button" id="r3-all">全体</button>
       </div>
@@ -44,10 +45,7 @@
     <div class="r3-panel" id="panel" tabindex="-1">
       <div class="r3-tabs" id="r3-tabs" role="group" aria-label="家具を選ぶ"></div>
       <section class="r3-card" id="r3-card" aria-labelledby="r3-name">
-        <div class="r3-head">
-          <h2 id="r3-name"></h2>
-          <button type="button" class="r3-btn" id="r3-rot">90°回す</button>
-        </div>
+        <h2 id="r3-name"></h2>
         <label class="r3-size"><span>大きさ</span><select id="r3-size"></select></label>
         <div class="r3-custom" id="r3-custom" hidden>
           <label>幅<input type="number" inputmode="decimal" id="r3-w" min="20" max="260" step="0.5"></label>
@@ -76,7 +74,7 @@
 
       <section class="r3-card" aria-labelledby="h-table">
         <h2 id="h-table">置けるか一覧</h2>
-        <p class="r3-sub">大きさと置き場所ごとの結果です。はんこを押すと、その置き方を3Dで見られます。</p>
+        <p class="r3-sub">ほかの家具がないときの、大きさと置き場所ごとの結果です。はんこを押すと、その置き方を3Dで見られます。</p>
         <ul class="legend-keys r3-keys">
           <li><span class="stamp-mini ok" aria-hidden="true">済</span>置ける</li>
           <li><span class="stamp-mini near" aria-hidden="true">△</span>置けるが注意あり</li>
@@ -113,8 +111,8 @@
   </main>
 
   <noscript><p class="empty">このページの表示には JavaScript が必要です。</p></noscript>
-  <script src="assets/room3d-plan.js?v=20261222e" defer></script>
-  <script src="assets/room3d-gl.js?v=20261222e" defer></script>
-  <script src="assets/room3d.js?v=20261222e" defer></script>
+  <script src="assets/room3d-plan.js?v=20261222f" defer></script>
+  <script src="assets/room3d-gl.js?v=20261222f" defer></script>
+  <script src="assets/room3d.js?v=20261222f" defer></script>
 </body>
 </html>

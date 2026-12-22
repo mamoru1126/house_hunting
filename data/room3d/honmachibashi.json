@@ -4,11 +4,11 @@
   "name": "本町橋倶楽部",
   "layout": "2LDK",
   "light": "honmachibashi-light.webp",
-  "lightMark": "99efe6b4",
+  "lightMark": "2a4ed8a6",
   "height": {"ceiling": 240, "door": 200},
   "outline": [[-25, -22.5, 828, 509.5], [828, 55.5, 953, 509.5], [953, 55.5, 1049.5, 402.5]],
   "rooms": [
-    {"id": "ldk", "name": "LDK", "rects": [[0, 0, 274, 483], [274, 0, 381, 233]], "floor": "wood", "place": true, "label": [100, 462], "labels": [[137, 362], [230, 440], [300, 190]], "main": true, "yaw": -35, "beside": ["r2"]},
+    {"id": "ldk", "name": "LDK", "rects": [[0, 0, 274, 483], [274, 0, 381, 233]], "floor": "wood", "place": true, "label": [100, 462], "labels": [[137, 362], [222, 345], [60, 330], [230, 440], [300, 190]], "main": true, "yaw": -35, "beside": ["r2"]},
     {"id": "r2", "name": "洋室②", "rects": [[289, 244, 580, 483]], "floor": "wood", "place": true, "label": [374, 268], "labels": [[430, 300], [520, 440], [350, 330]], "main": true, "yaw": 68, "beside": ["ldk"]},
     {"id": "r1", "name": "洋室①", "rects": [[649, 239, 933, 483]], "floor": "wood", "place": true, "label": [738, 260], "labels": [[850, 300], [880, 450], [700, 440]], "main": true, "yaw": 68},
     {"id": "hall", "name": "廊下", "rects": [[388, 149, 1024, 233]], "floor": "wood", "walk": true, "label": [660, 191]},

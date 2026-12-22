@@ -13,6 +13,13 @@
   padding: 0;
 }
 
+/* 続けて押しても、ページが拡大されないように */
+.r3 button,
+.r3 select,
+.r3 summary {
+  touch-action: manipulation;
+}
+
 /* ---------- 3Dの画面 ---------- */
 
 .r3-stage {
@@ -94,6 +101,13 @@
   gap: 6px;
 }
 
+.r3-rot {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+}
+
+.r3-rot,
 .r3-side button,
 .r3-eyes button {
   min-height: 36px;
@@ -138,6 +152,10 @@
 
 .r3-stage.is-in #r3-all {
   display: none;
+}
+
+.r3-stage.is-in .r3-rot {
+  bottom: 52px;
 }
 
 .r3-msg {
@@ -226,13 +244,6 @@
   margin: 0;
   font: 700 18px/1.4 var(--heading);
   letter-spacing: 0.03em;
-}
-
-.r3-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
 }
 
 .r3-btn {
@@ -436,7 +447,9 @@
   color: var(--ink);
   font: 700 16px/1 var(--gothic);
   cursor: pointer;
-  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .r3-more {
@@ -607,9 +620,17 @@
     padding: 16px 24px 40px;
   }
 
+  .r3-rot,
   .r3-side button,
   .r3-eyes button {
     font-size: 13px;
+  }
+}
+
+/* 寸法を打ち込む間は、3Dの画面が入力欄にかぶらないようにする */
+@media (max-width: 899px) {
+  .r3:has(.r3-custom input:focus) .r3-stage {
+    position: relative;
   }
 }
 

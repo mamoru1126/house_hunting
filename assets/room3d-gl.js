@@ -856,24 +856,38 @@ void main() {
     items.forEach(it => {
       if (it.off) return;
       const mesh = shape([it.type, it.w, it.d, it.h].join('_'), () => SHAPES[it.type](it.w, it.d, it.h, g));
-      list.push({ mesh, x: it.x, z: it.y, rot: it.rot, light: averageLight(this, RP.rectOf(it)), id: it.id });
-      shadowsOf(it).forEach(s => shadows.push(turn(s, it).concat(s[4], s[5])));
+      list.push({ mesh, x: it.x, z: it.y, rot: it.rot, light: averageLight(this, RP.rectOf(it)), id: it.id, at: [it.x, it.y] });
+      shadowsOf(it).forEach(s => shadows.push({ r: turn(s, it), soft: s[4], dark: s[5], id: it.id }));
       const r = RP.rectOf(it);
-      if (it.type !== 'table') boxes.push([[r[0], 0, r[1]], [r[2], it.type === 'bed' ? it.h : it.h, r[3]]]);
+      if (it.type !== 'table') boxes.push({ lo: [r[0], 0, r[1]], hi: [r[2], it.h, r[3]], id: it.id });
     });
+    /* 椅子は机と一緒に動く */
     const chair = shape('chair', () => chairMesh(g));
+    const table = items.find(it => it.type === 'table');
     (seats || []).forEach(s => {
       const q = { x: s.x, y: s.y, rot: s.rot, w: RP.CHAIR.w, d: RP.CHAIR.d };
-      list.push({ mesh: chair, x: s.x, z: s.y, rot: s.rot, light: averageLight(this, [s.x - 20, s.y - 20, s.x + 20, s.y + 20]), id: 'chair' });
-      shadows.push(turn([-20, -22, 20, 22], q).concat(18, 0.4));
+      list.push({ mesh: chair, x: s.x, z: s.y, rot: s.rot, light: averageLight(this, [s.x - 20, s.y - 20, s.x + 20, s.y + 20]), id: table.id, at: [table.x, table.y] });
+      shadows.push({ r: turn([-20, -22, 20, 22], q), soft: 18, dark: 0.4, id: table.id });
     });
     this.objects = list;
     this.shadows = shadows.slice(0, SHADOWS);
     this.boxes = boxes.slice(0, BOXES);
   };
 
+  /* 動いている途中の見た目の位置と角度。motion は家具ごとのずれ {x, y, spin}（中心 at のまわりに回す） */
+  function shownAt(q, motion) {
+    const m = motion && motion[q.id];
+    const a = (q.rot + (m ? m.spin : 0)) * Math.PI / 180;
+    if (!m) return { x: q.x, z: q.z, a };
+    const s = m.spin * Math.PI / 180;
+    const [dx, dz] = [q.x - q.at[0], q.z - q.at[1]];
+    return { x: q.at[0] + m.x + dx * Math.cos(s) - dz * Math.sin(s), z: q.at[1] + m.y + dx * Math.sin(s) + dz * Math.cos(s), a };
+  }
+
   View.prototype.draw = function (cam, opt) {
     const gl = this.gl;
+    const motion = opt.motion || {};
+    const still0 = { x: 0, y: 0 };
     const w = gl.drawingBufferWidth;
     const h = gl.drawingBufferHeight;
     const inside = opt.inside;
@@ -954,14 +968,15 @@ void main() {
       const s = this.shadows || [];
       gl.uniform1i(M.u.uShN, s.length);
       if (s.length) {
-        gl.uniform4fv(M.u.uSh, new Float32Array(s.flatMap(q => [q[0], q[1], q[2], q[3]])));
-        gl.uniform2fv(M.u.uShP, new Float32Array(s.flatMap(q => [q[4], q[5]])));
+        gl.uniform4fv(M.u.uSh, new Float32Array(s.flatMap(({ r, id }) => { const m = motion[id] || still0; return [r[0] + m.x, r[1] + m.y, r[2] + m.x, r[3] + m.y]; })));
+        gl.uniform2fv(M.u.uShP, new Float32Array(s.flatMap(q => [q.soft, q.dark])));
       }
       const bx = this.boxes || [];
       gl.uniform1i(M.u.uBoxN, bx.length);
       if (bx.length) {
-        gl.uniform3fv(M.u.uBox0, new Float32Array(bx.flatMap(q => q[0])));
-        gl.uniform3fv(M.u.uBox1, new Float32Array(bx.flatMap(q => q[1])));
+        const move = (p, id) => { const m = motion[id] || still0; return [p[0] + m.x, p[1], p[2] + m.y]; };
+        gl.uniform3fv(M.u.uBox0, new Float32Array(bx.flatMap(q => move(q.lo, q.id))));
+        gl.uniform3fv(M.u.uBox1, new Float32Array(bx.flatMap(q => move(q.hi, q.id))));
       }
     };
     const still = v => {
@@ -977,8 +992,8 @@ void main() {
       still(this.smallVao);
       if (inside) { still(this.topVao); still(this.smallTopVao); }
       this.objects.forEach(q => {
-        const a = q.rot * Math.PI / 180;
-        gl.uniform4f(M.u.uMove, q.x, q.z, Math.cos(a), Math.sin(a));
+        const t = shownAt(q, motion);
+        gl.uniform4f(M.u.uMove, t.x, t.z, Math.cos(t.a), Math.sin(t.a));
         gl.uniform3fv(M.u.uAmb, q.light.amb);
         gl.uniform3fv(M.u.uAmbDir, q.light.dir);
         gl.bindVertexArray(q.mesh.vao);
@@ -1124,11 +1139,13 @@ void main() {
     rect([k.rect[0] + 9, k.rect[1] + 7, k.rect[0] + 69, k.rect[1] + 54], '#2A2A2C');
     rect([k.rect[0] + 116, k.rect[1] + 9, k.rect[0] + 180, k.rect[1] + 52], '#9EA2A5');
     /* 家具：中心と向きから四角を置く */
+    const table = this.items.find(it => it.type === 'table');
     const part = (it, x0, y0, x1, y1, col) => {
-      const a = it.rot * Math.PI / 180;
-      const cs = Math.cos(a);
-      const sn = Math.sin(a);
-      shape([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(p => [it.x + p[0] * cs - p[1] * sn, it.y + p[0] * sn + p[1] * cs]), col);
+      const owner = it.type ? it : table;               // 椅子は机と一緒に動く
+      const t = shownAt({ x: it.x, z: it.y, rot: it.rot, id: owner.id, at: [owner.x, owner.y] }, opt.motion);
+      const cs = Math.cos(t.a);
+      const sn = Math.sin(t.a);
+      shape([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(p => [t.x + p[0] * cs - p[1] * sn, t.z + p[0] * sn + p[1] * cs]), col);
     };
     this.seats.forEach(s => part(s, -21, -22, 21, 22, '#D9D3C7'));
     this.items.forEach(it => {

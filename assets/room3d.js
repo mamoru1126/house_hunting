@@ -23,6 +23,7 @@
   let mode = 'iso';
   let focus = null;                 // 寄っている部屋（null は全体）
   let touched = false;              // まだ何も触っていないうちは寸法線を出さない
+  const motion = {};                // 家具の見た目だけのずれ {x, y, spin}。動かした直後から 0 に戻っていく
   let eyeId = null;
   let box = { w: 1, h: 1, dpr: 1 };
 
@@ -65,7 +66,7 @@
   }
 
   function encode() {
-    return items.map(i => i.id + '=' + [i.size === 'own' ? [i.w, i.d, i.h].join('x') : i.size, Math.round(i.x * 10) / 10, Math.round(i.y * 10) / 10, i.rot].concat(i.seats ? [i.seats] : []).join(',')).join('&');
+    return items.map(i => i.id + '=' + [i.size === 'own' ? [i.w, i.d, i.h].join('x') : i.size, Math.round(i.x * 100) / 100, Math.round(i.y * 100) / 100, i.rot].concat(i.seats ? [i.seats] : []).join(',')).join('&');
   }
 
   function decode(text) {
@@ -85,6 +86,8 @@
 
   function save() {
     try { localStorage.setItem(KEY(), encode()); } catch (e) { /* 保存できなくても使える */ }
+    /* 共有リンクで開いて動かしたあと、読み込み直してもリンクの配置に戻らないようにする */
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   }
 
   function restore() {
@@ -261,7 +264,7 @@
 
   function draw() {
     const p = pose();
-    view.draw(p, { inside: mode === 'in', background: colors.bg, mirror: mode === 'in' || cam.tilt < 40 * RAD, gain: 1 });
+    view.draw(p, { inside: mode === 'in', background: colors.bg, motion, mirror: mode === 'in' || cam.tilt < 40 * RAD, gain: 1 });
     drawOver();
   }
 
@@ -326,7 +329,7 @@
       if (focus || mode === 'top') {
         RP.gaps(model, items, chosen).forEach(g => {
           if (g.gap < 4 || g.gap > 420) return;
-          used.push(measure(c, split([g.from, g.to]), RP.cm(g.gap), '#1D2B4F', font, used));
+          used.push(measure(c, split([g.from, g.to]), RP.cm(g.gap), '#1D2B4F', font, used, 0.64));
         });
       }
     }
@@ -371,15 +374,13 @@
     plan.rooms.forEach(r => {
       if (near && !near.includes(r.id)) return;
       if (!r.main && !(mode === 'top' && !focus && wide > 26 && ['廊下', '玄関', '浴室', 'トイレ', '洗面'].includes(r.name))) return;
-      const spots = [r.label].concat(r.labels || []).filter(q => {
-        if (items.some(i => { const k = RP.rectOf(i); return RP.inRect([k[0] - 30, k[1] - 14, k[2] + 30, k[3] + 14], q[0], q[1]); })) return false;
-        const s = at(q[0], q[1]);
-        return s.front && !used.some(u => Math.abs(u[0] - s.x) < u[2] / 2 + 26 && Math.abs(u[1] - s.y) < 20);
-      });
-      /* 床が壁に隠れて見えないときは、壁の上の高さに出す */
-      const free = spots.find(q => seen(q[0], q[1]));
-      if (!free && !spots.length) return;
-      const s = free ? at(free[0], free[1]) : at(r.label[0], r.label[1], model.H);
+      const list = [r.label].concat(r.labels || []);
+      const empty = q => q.front && !used.some(u => Math.abs(u[0] - q.x) < u[2] / 2 + 26 && Math.abs(u[1] - q.y) < 20);
+      const onItem = q => items.some(i => { const k = RP.rectOf(i); return RP.inRect([k[0] - 30, k[1] - 14, k[2] + 30, k[3] + 14], q[0], q[1]); });
+      /* 全体を見ていて床が壁に隠れるときは、壁の上の高さに出す */
+      const s = list.filter(q => !onItem(q) && seen(q[0], q[1])).map(q => at(q[0], q[1])).find(empty) || (!focus && list.map(q => at(q[0], q[1], model.H)).find(empty));
+      if (!s) return;
+      used.push([s.x, s.y, 40]);
       c.font = font(r.main ? 13 : 10.5, true);
       c.lineWidth = 3.5;
       c.lineJoin = 'round';
@@ -410,7 +411,7 @@
   }
 
   /* 寸法線：両端に短い止め、見える部分のまん中に数字（ほかの数字と重なるときはずらす） */
-  function measure(c, runs, text, color, font, used) {
+  function measure(c, runs, text, color, font, used, where) {
     const a = runs[0].pts[0];
     const end = runs[runs.length - 1];
     const b = end.pts[end.pts.length - 1];
@@ -429,8 +430,9 @@
     const size = q => Math.hypot(q.pts[q.pts.length - 1].x - q.pts[0].x, q.pts[q.pts.length - 1].y - q.pts[0].y);
     const best = runs.filter(q => q.show).sort((p, q) => size(q) - size(p))[0];
     const on = best && size(best) > 24 ? [best.pts[0], best.pts[best.pts.length - 1]] : [a, b];
-    let x = (on[0].x + on[1].x) / 2;
-    let y = (on[0].y + on[1].y) / 2;
+    const t = where || 0.5;
+    let x = on[0].x + (on[1].x - on[0].x) * t;
+    let y = on[0].y + (on[1].y - on[0].y) * t;
     if (l < w + 8) { const s = Math.abs(dy) > Math.abs(dx) ? [w / 2 + 6, 0] : [0, -16]; x += s[0]; y += s[1]; }
     const inside = (p, q) => [clamp(p, w / 2 + 3, box.w - w / 2 - 3), clamp(q, 12, box.h - 12)];
     const free = ([p, q]) => !used.some(u => Math.abs(u[0] - p) < (u[2] + w) / 2 + 2 && Math.abs(u[1] - q) < 22);
@@ -459,8 +461,15 @@
     if (view) view.setItems(items, result.seats);
     showTabs();
     showLines();
-    if (!quick) { showRoutes(); showSpots(); save(); }
+    if (!quick) { showRoutes(); showSpots(); save(); keepClear(); }
     redraw();
+  }
+
+  /* 室内で、立っている所に家具が来たらよける */
+  function keepClear() {
+    if (mode !== 'in') return;
+    const [x, z] = RP.standAt(model, items, [me.x, me.z]);
+    if (x !== me.x || z !== me.z) animate(me, { x, z }, 300);
   }
 
   function showTabs() {
@@ -487,6 +496,7 @@
     const it = item(sel);
     const f = kindOf(it);
     $('r3-name').textContent = nameOf(it) + (it.type === 'bed' ? '（セミダブル）' : '');
+    $('r3-rot-name').textContent = f.name;
     $('r3-size').innerHTML = f.sizes.map(s => '<option value="' + s.id + '"' + (s.id === it.size ? ' selected' : '') + '>' + esc(s.label) + '</option>').join('') +
       '<option value="own"' + (it.size === 'own' ? ' selected' : '') + '>自分で寸法を入れる</option>';
     $('r3-custom').hidden = it.size !== 'own';
@@ -505,7 +515,7 @@
     const it = item(sel);
     const html = kindOf(it).spots.filter(s => !s.tableOnly).map(s => {
       const t = RP.trySpot(model, items, it, s);
-      const here = Math.abs(t.item.x - it.x) < 1.5 && Math.abs(t.item.y - it.y) < 1.5 && s.rot === it.rot;
+      const here = Math.abs(t.item.x - it.x) < 1.5 && Math.abs(t.item.y - it.y) < 1.5 && (it.type === 'table' ? (s.rot - it.rot) % 180 === 0 : s.rot === it.rot);
       return '<button type="button" class="r3-spot" data-spot="' + s.id + '" aria-pressed="' + here + '" aria-label="' + esc(s.label) + '、' + SAY[t.level] + '">' + stamp(t.level) + esc(s.label) + '</button>';
     }).join('');
     if (el.spots.dataset.html !== html) { el.spots.innerHTML = html; el.spots.dataset.html = html; }
@@ -564,27 +574,33 @@
     return true;
   }
 
+  /* 位置と向きはすぐに決めておき、見た目だけを前の所からなめらかに動かす */
+  const shown = it => { const m = motion[it.id] || { x: 0, y: 0, spin: 0 }; return { x: it.x + m.x, y: it.y + m.y, rot: it.rot + m.spin }; };
+  function glide(it, from, ms) {
+    const m = motion[it.id] || (motion[it.id] = {});
+    Object.assign(m, { x: from.x - it.x, y: from.y - it.y, spin: ((from.rot - it.rot) % 360 + 540) % 360 - 180 });
+    animate(m, { x: 0, y: 0, spin: 0 }, ms, () => { delete motion[it.id]; });
+  }
+
+  const stopGlide = id => { tweens = tweens.filter(t => t.obj !== motion[id]); delete motion[id]; };
+
   function useSpot(it, spot) {
     const t = RP.trySpot(model, items, it, spot);
     if (!RP.fits(model, items.map(q => q.id === it.id ? t.item : q), t.item)) { say('そこには入りません。先に置いてある家具を動かしてください。'); return false; }
-    it.rot = spot.rot;
+    const from = shown(it);
+    Object.assign(it, { x: t.item.x, y: t.item.y, rot: spot.rot });
     route = null;
-    const rm = RP.roomAt(model, t.item.x, t.item.y);
-    if (mode !== 'in' && rm && rm.place && focus !== rm.id) goTo(rm.id);
-    animate(it, { x: t.item.x, y: t.item.y }, 380, () => { refresh(); if (mode === 'in') lookAt(it); });
-    follow(it);
+    refresh();
+    glide(it, from, 380);
+    const rm = RP.roomAt(model, it.x, it.y);
+    if (mode === 'in') lookAt(it);
+    else if (rm && rm.place && focus !== rm.id) goTo(rm.id);
     return true;
-  }
-
-  /* 動いている間、3Dだけ描き直す */
-  function follow(it) {
-    if (!tweens.some(t => t.obj === it)) return;
-    if (view) view.setItems(items, RP.check(model, items, { quick: true }).seats);
-    requestAnimationFrame(() => follow(it));
   }
 
   function setSize(it, w, d, h, id) {
     const old = { w: it.w, d: it.d, h: it.h, size: it.size };
+    say('');
     Object.assign(it, { w, d, h, size: id });
     if (!moveTo(it, it.x, it.y)) { Object.assign(it, old); say('その大きさはこの部屋に入りません'); }
     showCard();
@@ -593,11 +609,15 @@
 
   function rotate() {
     const it = item(sel);
+    const from = shown(it);
     const old = it.rot;
+    const seats = JSON.stringify(result.seats);
     it.rot = (it.rot + 90) % 360;
-    if (!moveTo(it, it.x, it.y)) { it.rot = old; say('ここでは回せません'); }
+    if (!moveTo(it, it.x, it.y)) { it.rot = old; say('ここでは回せません'); return; }
     touched = true;
     refresh();
+    glide(it, from, 280);
+    if (it.type === 'table' && it.w === it.d && JSON.stringify(result.seats) === seats) say('正方形の机なので、ここでは回しても置き方は同じです', 2600);
   }
 
   function nudge(dir, step) {
@@ -618,14 +638,18 @@
   function stand(id) {
     const e = plan.eyes.find(q => q.id === id) || plan.eyes[0];
     eyeId = e.id;
-    me.x = e.at[0];
-    me.z = e.at[1];
+    tweens = tweens.filter(t => t.obj !== me);
+    [me.x, me.z] = RP.standAt(model, items, e.at);
     me.yaw = Math.atan2(-(e.look[0] - e.at[0]), -(e.look[1] - e.at[1]));
     me.pitch = -9 * RAD;
-    /* 縦長の画面でも横が狭くならないように */
-    me.fov = clamp(2 * Math.atan(Math.tan(38 * RAD) / Math.max(0.7, box.w / box.h)), 48 * RAD, 82 * RAD);
+    widen();
     showEyes();
     redraw();
+  }
+
+  /* 縦長の画面でも横が狭くならない視野にする */
+  function widen() {
+    me.fov = clamp(2 * Math.atan(Math.tan(38 * RAD) / Math.max(0.7, box.w / box.h)), 48 * RAD, 82 * RAD);
   }
 
   function showEyes() {
@@ -767,7 +791,7 @@
         if (Math.hypot(p.x - act.start.x, p.y - act.start.y) < 6) return;
         act.moved = true;
         say('');
-        if (act.type === 'item') { if (sel !== act.id) select(act.id, { look: false }); touched = true; if (route) { route = null; showRoutes(); } }
+        if (act.type === 'item') { stopGlide(act.id); if (sel !== act.id) select(act.id, { look: false }); touched = true; if (route) { route = null; showRoutes(); } }
       }
       if (act.type === 'item') {
         pending = p;
@@ -895,12 +919,14 @@
       const b = e.target.closest('button');
       if (b) { touched = true; const it = item(sel); useSpot(it, kindOf(it).spots.find(s => s.id === b.dataset.spot)); }
     });
+    /* 押し続けると動き続ける。離したときの click では、もう1回動かさない */
     let hold = 0;
+    let held = false;
     const stop = () => { clearInterval(hold); clearTimeout(hold); hold = 0; };
     document.querySelectorAll('.r3-nudge button').forEach(b => {
-      b.addEventListener('pointerdown', () => { hold = setTimeout(() => { hold = setInterval(() => nudge(b.dataset.dir, 1), 60); }, 380); });
+      b.addEventListener('pointerdown', () => { held = false; hold = setTimeout(() => { held = true; hold = setInterval(() => nudge(b.dataset.dir, 1), 60); }, 380); });
       ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => b.addEventListener(t, stop));
-      b.addEventListener('click', () => nudge(b.dataset.dir, 1));
+      b.addEventListener('click', () => { if (!held) nudge(b.dataset.dir, 1); held = false; });
     });
     el.routes.addEventListener('click', e => {
       const b = e.target.closest('button');
@@ -969,7 +995,7 @@
     const grew = Math.abs(w - box.w) > 2 || Math.abs(h - box.h) > 90;
     box = { w, h, dpr };
     [el.gl, el.over].forEach(c => { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); });
-    if (first || grew) { if (mode === 'in') stand(eyeId || plan.eyes[0].id); else goTo(focus, { jump: true }); }
+    if (first || grew) { if (mode === 'in') widen(); else goTo(focus, { jump: true }); }      // 室内では、歩いた先から動かさない
     /* 大きさを変えるとキャンバスが消えるので、すぐ描く */
     if (view) { setCuts(); draw(); }
   }
