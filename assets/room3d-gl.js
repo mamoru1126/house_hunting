@@ -554,6 +554,82 @@ void main() {
     return m;
   }
 
+  /* 作業用の椅子。食卓の椅子と見分けられるよう、濃い色で足は1本 */
+  function workChairMesh(g) {
+    const m = new Mesh();
+    const w = RP.CHAIR.w;
+    const d = RP.CHAIR.d;
+    const seat = [92, 100, 116];
+    const dark = [58, 60, 65];
+    m.soft(-w / 2 + 0.5, -d / 2 + 5, 42, w / 2 - 0.5, d / 2, 48, 2.6, seat, 'fabric', g);
+    m.soft(-w / 2 + 2, -d / 2, 56, w / 2 - 2, -d / 2 + 5, 90, 2.4, seat, 'fabric', g);
+    m.box(-3, -d / 2 + 2, 44, 3, -d / 2 + 4, 60, dark, 'plain', g);
+    m.cyl(0, 1, 2.6, 6, 42, dark, 'plain', g, 3, 12);
+    [0, 1].forEach(k => {
+      const r = 19;
+      if (k) m.box(-r, -1, 4, r, 3, 7, dark, 'plain', g); else m.box(-2, -r + 1, 4, 2, r + 1, 7, dark, 'plain', g);
+      [-1, 1].forEach(a => m.cyl(k ? a * (r - 1.5) : 0, k ? 1 : 1 + a * (r - 1.5), 2.2, 0, 4.4, dark, 'plain', g, 3, 10));
+    });
+    return m;
+  }
+
+  /* 2人掛けソファ。大きさを変えても、ひじ・背・座面の割合が崩れないようにする */
+  function sofaMesh(w, d, h, g) {
+    const m = new Mesh();
+    const cloth = [139, 151, 143];
+    const pale = [150, 162, 154];
+    const arm = Math.min(14, w * 0.13);
+    const back = Math.min(18, d * 0.24);
+    const leg = Math.min(10, h * 0.14);
+    const seat = Math.min(43, h * 0.54);
+    const base = Math.max(leg + 2, seat - 15);
+    const side = Math.min(h - 2, seat + 15);
+    const x0 = -w / 2;
+    const x1 = w / 2;
+    const z0 = -d / 2;
+    const z1 = d / 2;
+    const e = Math.min(4, w / 8, d / 8);
+    [[x0 + 3, z0 + 3], [x1 - 3 - e, z0 + 3], [x0 + 3, z1 - 3 - e], [x1 - 3 - e, z1 - 3 - e]].forEach(([a, b]) => m.box(a, b, 0, a + e, b + e, leg + 1, OAK2, 'oak', g));
+    m.soft(x0 + 1, z0 + 1, leg, x1 - 1, z1 - 2, base + 1, 1.5, cloth, 'fabric', g);
+    m.soft(x0, z0, leg, x1, z0 + back, h - 3, 4, cloth, 'fabric', g);
+    m.soft(x0, z0, leg, x0 + arm, z1, side, 4, cloth, 'fabric', g);
+    m.soft(x1 - arm, z0, leg, x1, z1, side, 4, cloth, 'fabric', g);
+    const inner = w - arm * 2;
+    const n = Math.max(1, Math.round(inner / 56));
+    for (let k = 0; k < n; k++) {
+      const a = x0 + arm + inner * k / n + 0.4;
+      const b = x0 + arm + inner * (k + 1) / n - 0.4;
+      m.soft(a, z0 + back, base, b, z1 - 0.5, seat, 4, pale, 'fabric', g);
+      m.soft(a, z0 + back - 4, seat - 3, b, z0 + back + Math.min(13, d * 0.16), h, 5, pale, 'fabric', g);
+    }
+    return m;
+  }
+
+  /* 作業デスク：濃い木の天板に黒い脚。食卓と見分けられるよう、ノートパソコンを置く */
+  function deskMesh(w, d, h, g) {
+    const m = new Mesh();
+    const top = [136, 101, 74];
+    const dark = [52, 53, 57];
+    const e = 3.2;
+    m.soft(-w / 2, -d / 2, h - 3, w / 2, d / 2, h, 0.8, top, 'oak', g);
+    [-1, 1].forEach(a => {
+      const x = a * (w / 2 - 4 - e / 2);
+      [-1, 1].forEach(b => { const z = b * (d / 2 - 3 - e / 2); m.box(x - e / 2, z - e / 2, 0, x + e / 2, z + e / 2, h - 3, dark, 'plain', g); });
+      m.box(x - e / 2, -d / 2 + 3 + e, 0, x + e / 2, d / 2 - 3 - e, 3, dark, 'plain', g);
+      m.box(x - e / 2, -d / 2 + 3 + e, h - 6, x + e / 2, d / 2 - 3 - e, h - 3, dark, 'plain', g);
+    });
+    m.box(-w / 2 + 4 + e, -d / 2 + 3, h - 9, w / 2 - 4 - e, -d / 2 + 5, h - 3, dark, 'plain', g);
+    if (w >= 50 && d >= 45) {
+      const metal = [186, 189, 194];
+      const z = -d / 2 + 14;
+      m.soft(-16, z, h, 16, z + 22, h + 1.5, 0.6, metal, 'plain', g);
+      m.box(-14, z + 2.5, h + 1.5, 14, z + 12, h + 1.75, [70, 72, 78], 'plain', g);
+      m.soft(-16, z - 1.4, h + 0.8, 16, z - 0.2, h + 22, 0.5, metal, 'plain', g);
+      m.box(-15, z - 0.2, h + 2.4, 15, z, h + 21, [44, 58, 84], 'gloss', g);
+    }
+    return m;
+  }
+
   function fridgeMesh(w, d, h, g) {
     const m = new Mesh();
     const body = [226, 226, 223];
@@ -601,7 +677,7 @@ void main() {
     return m;
   }
 
-  const SHAPES = { table: tableMesh, fridge: fridgeMesh, bed: bedMesh };
+  const SHAPES = { table: tableMesh, sofa: sofaMesh, desk: deskMesh, fridge: fridgeMesh, bed: bedMesh };
 
   /* 床に落ちるかげ：[x0,z0,x1,z1, ぼかし, 濃さ]（家具の中心から） */
   function shadowsOf(it) {
@@ -609,6 +685,7 @@ void main() {
     const d = it.d / 2;
     if (it.type === 'fridge') return [[-w, -d, w, d, 9, 0.62], [-w - 6, -d - 6, w + 6, d + 6, 26, 0.26]];
     if (it.type === 'bed') return [[-w, -d, w, d, 13, 0.6], [-w - 4, -d - 4, w + 4, d + 4, 30, 0.22]];
+    if (it.type === 'sofa') return [[-w, -d, w, d, 12, 0.6], [-w - 5, -d - 5, w + 5, d + 5, 28, 0.24]];
     return [[-w, -d, w, d, 34, 0.42]];
   }
 
@@ -859,15 +936,15 @@ void main() {
       list.push({ mesh, x: it.x, z: it.y, rot: it.rot, light: averageLight(this, RP.rectOf(it)), id: it.id, at: [it.x, it.y] });
       shadowsOf(it).forEach(s => shadows.push({ r: turn(s, it), soft: s[4], dark: s[5], id: it.id }));
       const r = RP.rectOf(it);
-      if (it.type !== 'table') boxes.push({ lo: [r[0], 0, r[1]], hi: [r[2], it.h, r[3]], id: it.id });
+      if (it.type !== 'table' && it.type !== 'desk') boxes.push({ lo: [r[0], 0, r[1]], hi: [r[2], it.h, r[3]], id: it.id });
     });
     /* 椅子は机と一緒に動く */
-    const chair = shape('chair', () => chairMesh(g));
-    const table = items.find(it => it.type === 'table');
     (seats || []).forEach(s => {
+      const own = items.find(it => it.id === s.of);
+      const mesh = own.type === 'desk' ? shape('chair2', () => workChairMesh(g)) : shape('chair', () => chairMesh(g));
       const q = { x: s.x, y: s.y, rot: s.rot, w: RP.CHAIR.w, d: RP.CHAIR.d };
-      list.push({ mesh: chair, x: s.x, z: s.y, rot: s.rot, light: averageLight(this, [s.x - 20, s.y - 20, s.x + 20, s.y + 20]), id: table.id, at: [table.x, table.y] });
-      shadows.push({ r: turn([-20, -22, 20, 22], q), soft: 18, dark: 0.4, id: table.id });
+      list.push({ mesh, x: s.x, z: s.y, rot: s.rot, light: averageLight(this, [s.x - 20, s.y - 20, s.x + 20, s.y + 20]), id: own.id, at: [own.x, own.y] });
+      shadows.push({ r: turn([-20, -22, 20, 22], q), soft: 18, dark: 0.4, id: own.id });
     });
     this.objects = list;
     this.shadows = shadows.slice(0, SHADOWS);
@@ -1139,20 +1216,33 @@ void main() {
     rect([k.rect[0] + 9, k.rect[1] + 7, k.rect[0] + 69, k.rect[1] + 54], '#2A2A2C');
     rect([k.rect[0] + 116, k.rect[1] + 9, k.rect[0] + 180, k.rect[1] + 52], '#9EA2A5');
     /* 家具：中心と向きから四角を置く */
-    const table = this.items.find(it => it.type === 'table');
     const part = (it, x0, y0, x1, y1, col) => {
-      const owner = it.type ? it : table;               // 椅子は机と一緒に動く
+      const owner = it.type ? it : this.items.find(q => q.id === it.of);               // 椅子は机と一緒に動く
       const t = shownAt({ x: it.x, z: it.y, rot: it.rot, id: owner.id, at: [owner.x, owner.y] }, opt.motion);
       const cs = Math.cos(t.a);
       const sn = Math.sin(t.a);
       shape([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(p => [t.x + p[0] * cs - p[1] * sn, t.z + p[0] * sn + p[1] * cs]), col);
     };
-    this.seats.forEach(s => part(s, -21, -22, 21, 22, '#D9D3C7'));
+    this.seats.forEach(s => part(s, -21, -22, 21, 22, this.items.find(q => q.id === s.of).type === 'desk' ? '#5C6474' : '#D9D3C7'));
     this.items.forEach(it => {
       if (it.off) return;
       const w = it.w / 2;
       const d = it.d / 2;
       if (it.type === 'table') part(it, -w, -d, w, d, '#CDA476');
+      if (it.type === 'desk') {
+        part(it, -w, -d, w, d, '#88654A');
+        if (it.w >= 50 && it.d >= 45) { part(it, -16, -d + 14, 16, -d + 36, '#BABDC2'); part(it, -14, -d + 16.5, 14, -d + 26, '#46484E'); }
+      }
+      if (it.type === 'sofa') {
+        const arm = Math.min(14, it.w * 0.13);
+        const back = Math.min(18, it.d * 0.24) + Math.min(13, it.d * 0.16);
+        const n = Math.max(1, Math.round((it.w - arm * 2) / 56));
+        part(it, -w, -d, w, d, '#7F8B82');
+        for (let k = 0; k < n; k++) {
+          const s = (it.w - arm * 2) / n;
+          part(it, -w + arm + s * k + 0.8, -d + back, -w + arm + s * (k + 1) - 0.8, d - 1, '#9BA79F');
+        }
+      }
       if (it.type === 'fridge') { part(it, -w, -d, w, d, '#B9BBBB'); part(it, -w, d - 6, w, d, '#8E9192'); }
       if (it.type === 'bed') {
         part(it, -w, -d, w, d, '#CDA476');

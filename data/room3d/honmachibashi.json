@@ -8,7 +8,7 @@
   "height": {"ceiling": 240, "door": 200},
   "outline": [[-25, -22.5, 828, 509.5], [828, 55.5, 953, 509.5], [953, 55.5, 1049.5, 402.5]],
   "rooms": [
-    {"id": "ldk", "name": "LDK", "rects": [[0, 0, 274, 483], [274, 0, 381, 233]], "floor": "wood", "place": true, "label": [100, 462], "labels": [[137, 362], [222, 345], [60, 330], [230, 440], [300, 190]], "main": true, "yaw": -35, "beside": ["r2"]},
+    {"id": "ldk", "name": "LDK", "rects": [[0, 0, 274, 483], [274, 0, 381, 233]], "floor": "wood", "place": true, "label": [100, 462], "labels": [[137, 362], [222, 345], [60, 330], [230, 440], [300, 190]], "main": true, "yaw": 40, "beside": ["r2"]},
     {"id": "r2", "name": "洋室②", "rects": [[289, 244, 580, 483]], "floor": "wood", "place": true, "label": [374, 268], "labels": [[430, 300], [520, 440], [350, 330]], "main": true, "yaw": 68, "beside": ["ldk"]},
     {"id": "r1", "name": "洋室①", "rects": [[649, 239, 933, 483]], "floor": "wood", "place": true, "label": [738, 260], "labels": [[850, 300], [880, 450], [700, 440]], "main": true, "yaw": 68},
     {"id": "hall", "name": "廊下", "rects": [[388, 149, 1024, 233]], "floor": "wood", "walk": true, "label": [660, 191]},
@@ -108,20 +108,51 @@
     {"id": "r2b", "label": "洋室②の入口からクローゼット（下）", "room": "r2", "from": [495, 262, 560, 314], "to": [510, 372, 560, 475], "ends": [[527, 247], [576, 424]]},
     {"id": "r1a", "label": "洋室①の入口からクローゼット", "room": "r1", "from": [820, 258, 892, 309], "to": [863, 288, 913, 388], "ends": [[856, 242], [929, 338]]}
   ],
+  "start": [["table", "along"], ["sofa", "window"], ["desk", "wall"], ["fridge", "nook"], ["bed", "r1-left"]],
   "furniture": {
     "table": {
       "name": "テーブル",
+      "title": "ダイニングテーブル",
       "sizes": [
+        {"id": "my", "title": "ダイニング長テーブル", "label": "登録した家具（112×55）", "w": 112, "d": 55, "h": 72},
         {"id": "s", "label": "2人用（80×80）", "w": 80, "d": 80, "h": 72},
         {"id": "m", "label": "4人掛けの標準（120×75）", "w": 120, "d": 75, "h": 72},
         {"id": "l", "label": "ゆったり（140×80）", "w": 140, "d": 80, "h": 72}
       ],
-      "size": "m",
+      "size": "my",
       "seats": 2,
       "spots": [
         {"id": "side", "label": "キッチンに直角", "at": {"cx": 137, "top": 197}, "rot": 90},
         {"id": "along", "label": "キッチンに沿わせる", "at": {"cx": 137, "top": 197}, "rot": 0},
         {"id": "back", "label": "奥の壁ぎわ", "at": {"cx": 137, "bottom": 483}, "rot": 0}
+      ]
+    },
+    "sofa": {
+      "name": "ソファ",
+      "title": "2人掛けソファ",
+      "sizes": [
+        {"id": "my", "label": "登録した家具（128×82）", "w": 128, "d": 82, "h": 80}
+      ],
+      "size": "my",
+      "spots": [
+        {"id": "window", "label": "ベランダの窓の横", "at": {"left": 0, "bottom": 483}, "rot": 270},
+        {"id": "slide", "label": "洋室②側の壁ぎわ", "at": {"right": 274, "bottom": 483}, "rot": 90},
+        {"id": "back", "label": "奥の壁ぎわ", "at": {"cx": 137, "bottom": 483}, "rot": 180},
+        {"id": "counter", "label": "キッチンを背に", "at": {"cx": 99, "top": 197}, "rot": 0}
+      ]
+    },
+    "desk": {
+      "name": "デスク",
+      "title": "作業デスク",
+      "sizes": [
+        {"id": "my", "label": "登録した家具（100×60）", "w": 100, "d": 60, "h": 72}
+      ],
+      "size": "my",
+      "spots": [
+        {"id": "wall", "label": "洋室② 引き戸の前", "at": {"left": 289, "cy": 363}, "rot": 270},
+        {"id": "window", "label": "洋室② 窓ぎわ", "at": {"cx": 362, "bottom": 483}, "rot": 180},
+        {"id": "door", "label": "洋室② 入口の横", "at": {"right": 480, "top": 244}, "rot": 0},
+        {"id": "r1", "label": "洋室① 奥の壁ぎわ", "at": {"right": 933, "bottom": 483}, "rot": 180}
       ]
     },
     "fridge": {
@@ -140,12 +171,14 @@
     },
     "bed": {
       "name": "ベッド",
+      "title": "セミダブルベッド",
       "sizes": [
+        {"id": "my", "label": "登録した家具（128×210）", "w": 128, "d": 210, "h": 45},
         {"id": "s", "label": "脚つきマットレス（120×195）", "w": 120, "d": 195, "h": 45},
         {"id": "m", "label": "フレームつき（125×205）", "w": 125, "d": 205, "h": 45},
         {"id": "l", "label": "大きめのフレーム（130×210）", "w": 130, "d": 210, "h": 45}
       ],
-      "size": "m",
+      "size": "my",
       "spots": [
         {"id": "r1-left", "label": "洋室① 左の壁ぎわ", "at": {"left": 649, "bottom": 483}, "rot": 180},
         {"id": "r1-window", "label": "洋室① 窓ぎわ", "at": {"left": 649, "bottom": 483}, "rot": 270},

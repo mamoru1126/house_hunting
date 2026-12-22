@@ -15,6 +15,7 @@
     bedSide: 50, bedSideNear: 40,    // ベッドの乗り降り
     closet: 70, closetNear: 50,      // クローゼットの前
     fridge: 90, fridgeNear: 60,      // 冷蔵庫の前
+    sofa: 60, sofaNear: 40,          // ソファの前（足を出して座れるのが30〜40cm、前を通るのが60cm）
     carry: 10, carryNear: 3,         // 搬入の余裕
     skin: 1                          // 壁とのすきま（巾木のぶん）
   };
@@ -754,16 +755,17 @@
       const horizontal = side === 'top' || side === 'bottom';
       const len = horizontal ? r[2] - r[0] : r[3] - r[1];
       const other = horizontal ? r[3] - r[1] : r[2] - r[0];
-      const list = len >= 118 ? [['mid', 0.5], ['a', 0.25], ['b', 0.75]] : [['mid', 0.5]];
+      const in2 = Math.max(len * 0.25, 30);
+      const list = len >= 110 ? [['mid', len / 2], ['a', in2], ['b', len - in2]] : [['mid', len / 2]];
       list.forEach(([k, t]) => {
-        const c = (horizontal ? r[0] : r[1]) + len * t;
+        const c = (horizontal ? r[0] : r[1]) + t;
         const q = horizontal ? [c - 25, r[1], c + 25, r[3]] : [r[0], c - 25, r[2], c + 25];
         const g = gapAt(model, items, table.id, q, side);
         const [dx, dy] = SIDE[side];
         const edge = horizontal ? (dy < 0 ? r[1] : r[3]) : (dx < 0 ? r[0] : r[2]);
         const off = CHAIR.out - CHAIR.d / 2;
         out.push({
-          side, k, long: len >= other - 1, gap: g.gap,
+          of: table.id, side, k, long: len >= other - 1, gap: g.gap,
           x: horizontal ? c : edge + dx * off,
           y: horizontal ? edge + dy * off : c,
           rot: { top: 0, bottom: 180, left: 270, right: 90 }[side]
@@ -841,6 +843,26 @@
     if (!low) return seats;
     const a = shift(low + 0.5);
     return clash(a)[0] ? shift(high + 0.5) : a;
+  }
+
+  /* デスクの椅子は、正面のまん中に1脚 */
+  function deskSeat(model, items, desk) {
+    const side = sideOf(FRONT[desk.rot]);
+    return seatSlots(model, items, desk).find(s => s.side === side && s.k === 'mid');
+  }
+
+  /* いま置いてある椅子ぜんぶ。of は椅子の持ち主（テーブルかデスク） */
+  function allSeats(model, items) {
+    const out = [];
+    items.forEach(it => { if (it.type === 'table' && !it.off) out.push(...chooseSeats(model, items, it, it.seats || 2).seats); });
+    items.forEach(it => {
+      if (it.type !== 'desk' || it.off) return;
+      const s = deskSeat(model, items, it);
+      const r = chairRect(s);
+      const hit = out.some(q => { const p = chairRect(q); return overlap(r[0], r[2], p[0], p[2]) > 0 && overlap(r[1], r[3], p[1], p[3]) > 0; });
+      if (s.gap >= CHAIR.out + 4 && !hit) out.push(s);
+    });
+    return out;
   }
 
   /* ---------- 扉・窓・収納の前 ---------- */
@@ -1187,6 +1209,18 @@
     };
   }
 
+  /* ソファの搬入。断面（奥行×高さ）の短いほうが扉を通るかを見る。置く場所とは関係ないので apart を付ける */
+  function sofaCarry(plan, it) {
+    const c = plan.carry;
+    const best = c.toLdk.slice().sort((a, b) => b.width - a.width)[0];
+    const wide = Math.min(best.width, c.entrance, c.hall);
+    const rest = wide - Math.min(it.d, it.h);
+    const doors = c.toLdk.map(d => d.width + 'cm').join('・');
+    const need = wide - RULE.carry;
+    if (rest >= RULE.carry) return { level: 'ok', apart: true, label: '搬入', value: rest, text: '余裕' + round1(rest) + 'cm', note: best.name + '（幅' + best.width + 'cm）を' + (it.h < it.d ? '、向きを変えて' : '') + '通せる。目安は本体＋10cm' };
+    return { level: 'near', apart: true, label: '搬入', value: rest, text: '要確認', note: '奥行' + round1(it.d) + 'cmは、部屋のドア（幅' + doors + '）' + (it.d > wide ? 'をそのままでは通らない' : 'をぎりぎり通るかどうか') + '。脚を外した高さが' + need + 'cm以下なら、向きを変えて通せる。買う前に販売店へ確認' };
+  }
+
   /* 家具1つ分の確認結果 */
   function itemLines(model, items, it, openings) {
     const plan = model.plan;
@@ -1209,6 +1243,20 @@
           note: lv === 'ok' ? (low >= RULE.behind - 2 ? '座っていても後ろを通れる' : '引いて座れる。座っている人の後ろは通りにくい（目安100cm）') : lv === 'near' ? '引くと壁に近く、立ち座りが窮屈（目安75cm）' : '椅子を引けない'
         });
       }
+    }
+    if (it.type === 'desk') {
+      const s = deskSeat(model, items, it);
+      const lv = level(s.gap, RULE.chair, RULE.chairNear);
+      lines.push({
+        level: lv, label: '椅子を引く側', value: s.gap, text: cm(s.gap),
+        note: lv === 'ok' ? (s.gap >= RULE.behind - 2 ? '座っていても後ろを通れる' : '引いて座れる。座っている人の後ろは通りにくい（目安100cm）') : lv === 'near' ? '引くと後ろに近く、立ち座りが窮屈（目安75cm）' : '椅子を引けない'
+      });
+    }
+    if (it.type === 'sofa') {
+      const g = gapAt(model, items, it.id, r, sideOf(FRONT[it.rot]));
+      const lv = level(g.gap, RULE.sofa, RULE.sofaNear);
+      lines.push({ level: lv, label: 'ソファの前', value: g.gap, text: cm(g.gap), note: lv === 'ok' ? '足を出して座れて、前も通れる' : lv === 'near' ? '座れるが、前を通ると狭い（目安60cm）' : '足を出して座れない（目安40cm）' });
+      extra.push(sofaCarry(plan, it));
     }
     if (it.type === 'fridge') {
       const f = FRONT[it.rot];
@@ -1268,8 +1316,7 @@
 
   function check(model, items, opt) {
     const o = opt || {};
-    const table = items.find(it => it.type === 'table' && !it.off);
-    const seats = table ? chooseSeats(model, items, table, table.seats || 2).seats : [];
+    const seats = allSeats(model, items);
     const openings = openingChecks(model, items);
     const out = { seats, openings, items: {}, routes: [] };
     items.forEach(it => {
@@ -1293,12 +1340,12 @@
     moved.y = s.y;
     const list = items.map(q => q.id === it.id ? moved : q);
     const lines = itemLines(model, list, moved, openingChecks(model, list));
-    return { item: moved, level: worst(lines.filter(l => l.level !== 'info')), lines };
+    return { item: moved, level: worst(lines.filter(l => l.level !== 'info' && !l.apart)), lines };
   }
 
   return {
     RULE, LIGHT, COL, CHAIR, FRONT, prepare, buildStatic, packLight, fingerprint,
-    sizeOf, rectOf, placeAt, fits, settle, snap, walkTo, standAt, doorBetween, gaps, gapAt, chooseSeats, seatSlots, openingChecks,
+    sizeOf, rectOf, placeAt, fits, settle, snap, walkTo, standAt, doorBetween, gaps, gapAt, chooseSeats, seatSlots, allSeats, openingChecks,
     clearance, route, check, trySpot, roomAt, worst, cm, inRect
   };
 });

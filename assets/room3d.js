@@ -27,7 +27,7 @@
   let eyeId = null;
   let box = { w: 1, h: 1, dpr: 1 };
 
-  const cam = { yaw: 30 * RAD, tilt: 66 * RAD, dist: 1800, x: 480, z: 240, fov: 28 * RAD };
+  const cam = { yaw: 30 * RAD, tilt: 70 * RAD, dist: 1800, x: 480, z: 240, fov: 28 * RAD };
   const me = { x: 300, z: 186, yaw: 0, pitch: -8 * RAD, fov: 62 * RAD };
   const EYE = 155;
 
@@ -38,7 +38,8 @@
   const item = id => items.find(i => i.id === id);
   const kindOf = it => plan.furniture[it.type];
   const stamp = lv => '<span class="stamp-mini ' + lv + '" aria-hidden="true">' + MARK[lv] + '</span>';
-  const KEY = () => 'house-hunting:room3d:' + plan.id;
+  /* はじめの家具を変えたら番号を上げる（前の配置が残っている端末でも、新しい配置で始まる） */
+  const KEY = () => 'house-hunting:room3d:' + plan.id + ':2';
 
   let msgTimer = 0;
   function say(text, ms) {
@@ -57,12 +58,30 @@
   }
 
   const nameOf = it => it.id === 'bed2' ? 'ベッド（2台目）' : kindOf(it).name;
+  /* 登録した家具の名前。ほかの大きさを選んだときは、ふつうの名前にする */
+  const titleOf = it => it.id === 'bed2' ? nameOf(it) : (kindOf(it).sizes.find(s => s.id === it.size) || {}).title || kindOf(it).title || kindOf(it).name;
+  const isDesk = it => it.type === 'table' || it.type === 'desk';      // 天板の下があいている家具
 
+  /* はじめの配置（plan.start：家具の種類と、置き場所の候補の id） */
   function defaults() {
-    return ['table', 'fridge', 'bed'].map(t => {
+    return plan.start.map(([t, spot]) => {
       const it = make(t, t);
-      return Object.assign(it, RP.placeAt(it, plan.furniture[t].spots[0]), { size: it.size });
+      return RP.placeAt(it, plan.furniture[t].spots.find(s => s.id === spot));
     });
+  }
+
+  /* 足りない家具を、あいている候補の場所に足す（家具が増える前に送ったリンクを開いたとき） */
+  function fill(list) {
+    const out = list.slice();
+    plan.start.forEach(([t, first]) => {
+      if (out.some(i => i.id === t)) return;
+      const it = make(t, t);
+      const spots = plan.furniture[t].spots.filter(s => !s.tableOnly).sort((a, b) => (b.id === first) - (a.id === first));
+      const ok = spots.map(s => RP.trySpot(model, out.concat(it), it, s)).filter(q => q.level !== 'ng').sort((a, b) => (a.level === 'near') - (b.level === 'near'))[0];
+      if (ok) out.push(ok.item);
+    });
+    const order = plan.start.map(q => q[0]).concat('bed2');
+    return out.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   }
 
   function encode() {
@@ -72,8 +91,8 @@
   function decode(text) {
     const out = [];
     String(text || '').replace(/^#/, '').split('&').forEach(part => {
-      const m = /^(table|fridge|bed2?)=([a-z0-9.x]+),(-?[\d.]+),(-?[\d.]+),(0|90|180|270)(?:,([24]))?$/.exec(part);
-      if (!m) return;
+      const m = /^(table|sofa|desk|fridge|bed2?)=([a-z0-9.x]+),(-?[\d.]+),(-?[\d.]+),(0|90|180|270)(?:,([24]))?$/.exec(part);
+      if (!m || out.some(i => i.id === m[1])) return;
       const it = make(m[1].replace('2', ''), m[1], m[2]);
       const own = /^([\d.]+)x([\d.]+)x([\d.]+)$/.exec(m[2]);
       if (own) Object.assign(it, { size: 'own', w: clamp(+own[1], 20, 260), d: clamp(+own[2], 20, 260), h: clamp(+own[3], 20, 230) });
@@ -81,7 +100,7 @@
       if (m[6] && it.seats) it.seats = +m[6];
       out.push(it);
     });
-    return ['table', 'fridge', 'bed'].every(t => out.some(i => i.id === t)) ? out : null;
+    return out.some(i => i.id === 'table') ? out : null;
   }
 
   function save() {
@@ -101,15 +120,19 @@
       if (p) { it.x = p.x; it.y = p.y; }
       done.push(it);
     });
-    return done;
+    return fill(done);
   }
 
   /* ---------- 視点 ---------- */
 
   function pose() {
     if (mode === 'in') return { eye: [me.x, EYE, me.z], yaw: me.yaw, pitch: me.pitch, fov: me.fov, near: 6, far: 4000 };
-    const b = RV.basis(cam.yaw, -cam.tilt);
-    return { eye: [cam.x - b.f[0] * cam.dist, 40 - b.f[1] * cam.dist, cam.z - b.f[2] * cam.dist], yaw: cam.yaw, pitch: -cam.tilt, fov: cam.fov, near: Math.max(20, cam.dist - 1500), far: cam.dist + 2500 };
+    return { eye: eyeOf(cam), yaw: cam.yaw, pitch: -cam.tilt, fov: cam.fov, near: Math.max(20, cam.dist - 1500), far: cam.dist + 2500 };
+  }
+
+  function eyeOf(c) {
+    const b = RV.basis(c.yaw, -c.tilt);
+    return [c.x - b.f[0] * c.dist, 40 - b.f[1] * c.dist, c.z - b.f[2] * c.dist];
   }
 
   function rectOfRoom(id) {
@@ -121,11 +144,12 @@
     return out;
   }
 
-  /* 範囲がちょうど収まる位置と距離 */
-  function fit(rect, yaw, tilt, fov, high) {
+  /* 範囲がちょうど収まる位置と距離。low は下にあける余白（px） */
+  function fit(rect, yaw, tilt, fov, high, low) {
     const c = { yaw, tilt, fov, x: (rect[0] + rect[2]) / 2, z: (rect[1] + rect[3]) / 2, dist: 1200 };
     const top = 50;
-    const area = { w: box.w - 20, h: box.h - top - 10 };
+    const bottom = low || 10;
+    const area = { w: box.w - 20, h: box.h - top - bottom };
     const pts = [];
     [0, high].forEach(h => [[0, 1], [2, 1], [0, 3], [2, 3]].forEach(([a, b]) => pts.push([rect[a], h, rect[b]])));
     const b = RV.basis(yaw, -tilt);
@@ -146,7 +170,7 @@
       });
       const s = Math.max((x1 - x0) / area.w, (y1 - y0) / area.h);
       const ex = (x0 + x1) / 2;
-      const ey = (y0 + y1) / 2 - (top - 10) / 2;
+      const ey = (y0 + y1) / 2 - (top - bottom) / 2;
       const u = c.dist / k;
       c.x += b.r[0] * ex * u - Math.sin(yaw) * -ey * u / Math.max(0.35, Math.sin(tilt));
       c.z += b.r[2] * ex * u - Math.cos(yaw) * -ey * u / Math.max(0.35, Math.sin(tilt));
@@ -155,7 +179,7 @@
     return c;
   }
 
-  const ISO = { yaw: 30 * RAD, tilt: 66 * RAD, fov: 28 * RAD };
+  const ISO = { yaw: 30 * RAD, tilt: 70 * RAD, fov: 28 * RAD };
   const TOP = { yaw: 0, tilt: 89.9 * RAD, fov: 12 * RAD };
 
   function goTo(roomId, opt) {
@@ -164,11 +188,70 @@
     if (mode === 'in') return;
     const base = mode === 'top' ? TOP : ISO;
     const rm = plan.rooms.find(r => r.id === roomId);
-    const yaw = mode === 'top' || !rm || rm.yaw == null ? base.yaw : rm.yaw * RAD;    // 壁に隠れずに家具が見える向き
+    const it = !o.tilt && item(sel);
+    const yaw = mode === 'top' ? base.yaw : o.yaw != null ? o.yaw : !rm ? base.yaw : it && RP.roomAt(model, it.x, it.y) === rm ? angleFor(it, rm) : rm.yaw * RAD;
     const tilt = mode === 'iso' && o.tilt ? o.tilt : base.tilt;
-    const to = fit(rectOfRoom(roomId), yaw, tilt, base.fov, mode === 'top' ? 20 : roomId ? 150 : model.H);
-    animate(cam, to, o.jump ? 0 : 420);
+    const view = low => fit(rectOfRoom(roomId), yaw, tilt, base.fov, mode === 'top' ? 20 : roomId ? 150 : model.H, low);
     $('r3-all').hidden = !roomId;
+    let to = view();
+    if (roomId && it && underButton(it, to)) to = view(58);
+    animate(cam, to, o.jump ? 0 : 420);
+  }
+
+  /* その見かたで、家具が左下・右下のボタンの下に隠れるか */
+  function underButton(it, c) {
+    const b = RV.basis(c.yaw, -c.tilt);
+    const eye = eyeOf(c);
+    const k = box.h / 2 / Math.tan(c.fov / 2);
+    const r = RP.rectOf(it);
+    const pts = [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]].flatMap(q => [0, it.h].map(h => {
+      const d = [q[0] - eye[0], h - eye[1], q[1] - eye[2]];
+      const dot = v => d[0] * v[0] + d[1] * v[1] + d[2] * v[2];
+      return [box.w / 2 + dot(b.r) / dot(b.f) * k, box.h / 2 - dot(b.u) / dot(b.f) * k];
+    }));
+    const [x0, x1, y1] = [Math.min(...pts.map(p => p[0])), Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1]))];
+    const s = el.stage.getBoundingClientRect();
+    return [$('r3-rot'), $('r3-all')].some(q => {
+      const e = q.getBoundingClientRect();
+      return e.width && x0 < e.right - s.left && x1 > e.left - s.left && y1 > e.top - s.top + 4;
+    });
+  }
+
+  /* 立体で、家具のどれだけが壁やほかの家具に隠れずに見えるか（0〜1）。ソファと冷蔵庫は、正面がこちらを向いているかも見る */
+  function seenShare(it, eye) {
+    const full = walls().concat(items.filter(i => i !== it).map(i => [RP.rectOf(i), isDesk(i) ? i.h - 4 : 0, i.h]));
+    const [c, s] = [Math.cos(it.rot * RAD), Math.sin(it.rot * RAD)];
+    const at = (x, y, h) => [it.x + x * c - y * s, h, it.y + x * s + y * c];
+    const top = [];
+    const front = [];
+    for (let i = 0; i < 5; i++) {
+      const x = ((i + 0.5) / 5 - 0.5) * it.w;
+      for (let k = 0; k < 5; k++) top.push(at(x, ((k + 0.5) / 5 - 0.5) * it.d, it.h + 1));
+      for (let k = 0; k < 3; k++) front.push(at(x, it.d / 2 + 1, it.h * (k + 0.5) / 3));
+    }
+    const share = pts => pts.filter(p => !full.some(q => crosses(p, eye, q))).length / pts.length;
+    if (it.type !== 'fridge' && it.type !== 'sofa') return share(top);
+    /* 画面に映る広さで、上の面と正面を足す */
+    const f = RP.FRONT[it.rot];
+    const [dx, dy, dz] = [eye[0] - it.x, eye[1], eye[2] - it.y];
+    const flat = Math.hypot(dx, dz) || 1;
+    const a = it.w * it.d * dy;
+    const b = it.w * it.h * flat;
+    const facing = Math.max(0, (f[0] * dx + f[1] * dz) / flat);
+    return (share(top) * a + (facing ? share(front) * facing * b : 0)) / (a + b);
+  }
+
+  /* 部屋に寄るときに、その家具がよく見える向き。同じくらい見えるなら、部屋の基本の向きに近いほうにする */
+  function angleFor(it, rm) {
+    let best = null;
+    [0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180].forEach(turn => {
+      const deg = rm.yaw + turn;
+      const c = fit(rectOfRoom(rm.id), deg * RAD, ISO.tilt, ISO.fov, 150);
+      const flipped = Math.abs(((deg + 180) % 360 + 360) % 360 - 180) > 100;      // 図と上下が逆になる向きは、なるべく避ける
+      const v = seenShare(it, eyeOf(c)) - Math.abs(turn) / 90 * 0.12 - (flipped ? 0.08 : 0);
+      if (!best || v > best.v + 1e-6) best = { v, yaw: deg * RAD };
+    });
+    return best.yaw;
   }
 
   /* ---------- 動き ---------- */
@@ -220,17 +303,17 @@
   }
 
   /* 向こう側が見えない物（壁と扉）を [範囲, 下, 上] で返す */
-  function solids() {
-    const shut = plan.openings.filter(o => ['door', 'closed', 'wide', 'closet'].includes(o.kind)).map(o => [o.rect, 0, plan.height.door]);
-    return model.walls.concat(shut).map(([r, h0, h1]) => [r, h0, Math.min(h1, wallTop)]);
+  function walls() {
+    return model.walls.concat(plan.openings.filter(o => ['door', 'closed', 'wide', 'closet'].includes(o.kind)).map(o => [o.rect, 0, plan.height.door]));
   }
+  const solids = () => walls().map(([r, h0, h1]) => [r, h0, Math.min(h1, wallTop)]);
 
   /* 床の上の線をさえぎる物：壁・扉・キッチン・家具 */
   function blockers() {
     const k = plan.kitchen;
     const [x0, y0, x1, y1] = k.rect;
     return solids().concat([[[x0, y0, x1, y0 + k.work], 0, k.top], [[x0, y0 + k.work, x1, y1], 0, k.counter]],
-      items.map(i => [RP.rectOf(i), i.type === 'table' ? i.h - 4 : 0, i.type === 'bed' ? i.h + 6 : i.h]));
+      items.map(i => [RP.rectOf(i), isDesk(i) ? i.h - 4 : 0, i.type === 'bed' ? i.h + 6 : i.h]));
   }
 
   /* 点 s から点 e へのまっすぐな線が、箱 [範囲, 下, 上] にさえぎられるか */
@@ -495,7 +578,7 @@
   function showCard() {
     const it = item(sel);
     const f = kindOf(it);
-    $('r3-name').textContent = nameOf(it) + (it.type === 'bed' ? '（セミダブル）' : '');
+    $('r3-name').innerHTML = esc(titleOf(it)) + ' <small>' + it.w + '×' + it.d + 'cm</small>';
     $('r3-rot-name').textContent = f.name;
     $('r3-size').innerHTML = f.sizes.map(s => '<option value="' + s.id + '"' + (s.id === it.size ? ' selected' : '') + '>' + esc(s.label) + '</option>').join('') +
       '<option value="own"' + (it.size === 'own' ? ' selected' : '') + '>自分で寸法を入れる</option>';
@@ -529,16 +612,25 @@
 
   /* 置けるか一覧：ほかの家具がないときの結果 */
   function showMatrix() {
-    $('r3-matrix').innerHTML = ['table', 'fridge', 'bed'].map(t => {
+    $('r3-matrix').innerHTML = plan.start.map(([t]) => {
       const f = plan.furniture[t];
+      const stampOf = (s, p) => { const it = make(t, t, s.id); return RP.trySpot(model, [it], it, p); };
+      const data = (s, p, r) => ' data-type="' + t + '" data-size="' + s.id + '" data-spot="' + p.id + '" aria-label="' + esc(p.label + '、' + s.label + '、' + SAY[r.level]) + '"';
+      /* 大きさが1つだけの家具は、表にせず場所だけを並べる */
+      if (f.sizes.length === 1) {
+        const s = f.sizes[0];
+        return '<h3 class="r3-one">' + esc(f.title || f.name) + ' <small>' + s.w + '×' + s.d + ' cm</small></h3><div class="r3-spots">' + f.spots.map(p => {
+          const r = stampOf(s, p);
+          return '<button type="button" class="r3-spot"' + data(s, p, r) + '>' + stamp(r.level) + esc(p.label) + '</button>';
+        }).join('') + '</div>';
+      }
       const short = s => (/（(.+)）/.exec(s.label) || [0, s.label])[1];
       const nook = t === 'fridge' ? 2 : 3;
-      return '<table class="r3-matrix"><caption>' + esc(f.name) + (t === 'bed' ? '（セミダブル）' : '') + ' <small>幅×奥行 cm</small></caption><thead><tr><td></td>' +
+      return '<table class="r3-matrix"><caption>' + esc(f.title || f.name) + ' <small>幅×奥行 cm</small></caption><thead><tr><td></td>' +
         f.sizes.map(s => '<th scope="col">' + esc(short(s).split('×').slice(0, nook === 2 ? 2 : 3).join('×')) + '</th>').join('') + '</tr></thead><tbody>' +
         f.spots.map(p => '<tr><th scope="row">' + esc(p.label) + '</th>' + f.sizes.map(s => {
-          const it = make(t, t, s.id);
-          const r = RP.trySpot(model, [it], it, p);
-          return '<td><button type="button" data-type="' + t + '" data-size="' + s.id + '" data-spot="' + p.id + '" aria-label="' + esc(p.label + '、' + s.label + '、' + SAY[r.level]) + '">' + stamp(r.level) + '</button></td>';
+          const r = stampOf(s, p);
+          return '<td><button type="button"' + data(s, p, r) + '>' + stamp(r.level) + '</button></td>';
         }).join('') + '</tr>').join('') + '</tbody></table>';
     }).join('');
   }
@@ -552,17 +644,17 @@
     if (route) { route = null; showRoutes(); }
     showTabs();
     showCard();
-    if (o.look !== false) lookAt(item(id));
+    if (o.look !== false) lookAt(item(id), o.tapped);
     redraw();
   }
 
-  function lookAt(it) {
+  function lookAt(it, tapped) {
     const rm = RP.roomAt(model, it.x, it.y);
     const id = rm && rm.place ? rm.id : 'ldk';
     if (mode === 'in') {
       const e = plan.eyes.find(q => q.room === id);
       if (e) stand(e.id);
-    } else if (focus !== id) goTo(id);
+    } else if (focus !== id || (!tapped && mode === 'iso' && seenShare(it, pose().eye) < 0.7)) goTo(id);      // 壁に隠れているときは、見える向きに回る
   }
 
   function moveTo(it, x, y) {
@@ -592,9 +684,7 @@
     route = null;
     refresh();
     glide(it, from, 380);
-    const rm = RP.roomAt(model, it.x, it.y);
-    if (mode === 'in') lookAt(it);
-    else if (rm && rm.place && focus !== rm.id) goTo(rm.id);
+    lookAt(it);
     return true;
   }
 
@@ -612,8 +702,15 @@
     const from = shown(it);
     const old = it.rot;
     const seats = JSON.stringify(result.seats);
+    /* 壁に付いている側は、付いたまま回す（4回回すと元の位置に戻る） */
+    const r = RP.rectOf(it);
+    const on = {};
+    RP.gaps(model, items, it).forEach(g => { on[g.side] = g.gap <= 3; });
     it.rot = (it.rot + 90) % 360;
-    if (!moveTo(it, it.x, it.y)) { it.rot = old; say('ここでは回せません'); return; }
+    const [w, d] = RP.sizeOf(it);
+    const x = on.left === on.right ? it.x : on.left ? r[0] + w / 2 : r[2] - w / 2;
+    const y = on.top === on.bottom ? it.y : on.top ? r[1] + d / 2 : r[3] - d / 2;
+    if (!moveTo(it, x, y)) { it.rot = old; say('ここでは回せません'); return; }
     touched = true;
     refresh();
     glide(it, from, 280);
@@ -715,7 +812,7 @@
     };
     const pad = clamp(cam.dist / box.h * 5, 2, 14);
     items.forEach(i => test(RP.rectOf(i), i.h, i.id, pad));
-    result.seats.forEach(s => test([s.x - 22, s.y - 22, s.x + 22, s.y + 22], 78, 'table', 0));
+    result.seats.forEach(s => test([s.x - 22, s.y - 22, s.x + 22, s.y + 22], 78, s.of, 0));
     if (!best) return null;
     /* 壁や扉の向こうにある物はつかまない */
     const hit = r.o.map((v, k) => v + (e[k] - v) * Math.max(0, best.t - 1e-4));
@@ -831,7 +928,7 @@
       pending = null;
       if (!a) return;
       if (a.type === 'item') {
-        if (!a.moved) select(a.id);
+        if (!a.moved) select(a.id, { tapped: true });
         else { refresh(); if (focus) { const rm = RP.roomAt(model, item(a.id).x, item(a.id).y); if (rm && rm.place && rm.id !== focus) goTo(rm.id); } }
       } else if (a.type === 'turn' && !a.moved && mode === 'in' && e.type === 'pointerup') {
         const f = floorAt(p.x, p.y);
@@ -888,7 +985,7 @@
       const used = (RP.roomAt(model, first.x, first.y) || {}).id;
       const list = plan.furniture.bed.spots.filter(s => !s.tableOnly).map(s => ({ s, t: RP.trySpot(model, items.concat(it), it, s) })).filter(q => q.t.level !== 'ng');
       const ok = list.find(q => (RP.roomAt(model, q.t.item.x, q.t.item.y) || {}).id !== used) || list[0];
-      if (!ok) { say('2台目を置ける場所がありません'); return; }
+      if (!ok) { say('ベッドのない部屋の家具を動かすと、もう1台置けます', 3200); return; }
       items.push(Object.assign(it, { x: ok.t.item.x, y: ok.t.item.y, rot: ok.s.rot }));
       select('bed2');
       refresh();
@@ -942,7 +1039,9 @@
       const b = e.target.closest('button');
       if (!b) return;
       const t = b.dataset.type;
+      if (!item(t)) items = fill(items);
       const it = item(sel) && item(sel).type === t ? item(sel) : item(t);
+      if (!it) { say('先に置いてある家具を動かしてください'); return; }
       const s = plan.furniture[t].sizes.find(q => q.id === b.dataset.size);
       const spot = plan.furniture[t].spots.find(q => q.id === b.dataset.spot);
       const old = { w: it.w, d: it.d, h: it.h, size: it.size };
@@ -995,7 +1094,7 @@
     const grew = Math.abs(w - box.w) > 2 || Math.abs(h - box.h) > 90;
     box = { w, h, dpr };
     [el.gl, el.over].forEach(c => { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); });
-    if (first || grew) { if (mode === 'in') widen(); else goTo(focus, { jump: true }); }      // 室内では、歩いた先から動かさない
+    if (first || grew) { if (mode === 'in') widen(); else goTo(focus, first ? { jump: true } : { jump: true, yaw: cam.yaw }); }      // 室内では、歩いた先から動かさない
     /* 大きさを変えるとキャンバスが消えるので、すぐ描く */
     if (view) { setCuts(); draw(); }
   }
@@ -1032,7 +1131,7 @@
     stat.size = RP.packLight(stat.faces, RP.LIGHT.texel, RP.LIGHT.width);
     items = restore();
     if (location.hash) touched = true;
-    $('lede').textContent = plan.name + 'の' + plan.layout + 'に、テーブル・冷蔵庫・ベッドを置いて確かめられます。';
+    $('lede').textContent = plan.name + 'の' + plan.layout + 'に家具を置いて、入るか・通れるかを確かめられます。';
     readColors();
     result = RP.check(model, items, {});
     resize();
