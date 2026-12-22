@@ -141,7 +141,7 @@ void main() {
     }
     else light = vec3(0.72 + 0.2 * n.y + 0.06 * n.x);
   } else if (vMode < 1.5) {
-    light = vec3(0.62 + 0.26 * n.y + 0.08 * n.z);
+    light = vec3(0.84 + 0.12 * n.y + 0.08 * n.z + 0.05 * n.x);
   } else if (vMode < 2.5) {
     light = vec3(1.02 + 0.5 * abs(dot(n, normalize(uEye - vPos))));
   } else {
@@ -640,7 +640,6 @@ void main() {
     self.model = model;
     self.stat = stat;
     self.cut = new Float32Array(GROUPS).fill(1e4);
-    self.cutTo = new Float32Array(GROUPS).fill(1e4);
     self.objects = [];
     self.leaves = [];
     self.lightReady = false;
@@ -736,7 +735,7 @@ void main() {
       caps.forEach((c, k) => {
         const lin = c.kind === 'wall' ? c.col : c.kind === 'wood' ? [54, 39, 32] : c.col.map(v => v * 0.86);
         [[c.r[0], c.r[1]], [c.r[0], c.r[3]], [c.r[2], c.r[3]], [c.r[2], c.r[1]]].forEach(p => {
-          d.set([p[0], p[1], c.h0, c.h1, c.kind === 'wall' ? 1 : 0, lin[0] / 255, lin[1] / 255, lin[2] / 255, c.group], o);
+          d.set([p[0], p[1], c.h0, c.h1, c.kind === 'wall' && c.h1 >= model.H - 0.1 ? 1 : 0, lin[0] / 255, lin[1] / 255, lin[2] / 255, c.group], o);
           o += 9;
         });
         ix.set([0, 1, 2, 0, 2, 3].map(v => v + k * 4), k * 6);
@@ -1120,7 +1119,6 @@ void main() {
     this.items = [];
     this.seats = [];
     this.cut = new Float32Array(GROUPS);
-    this.cutTo = new Float32Array(GROUPS);
   }
   FlatView.prototype.project = View.prototype.project;
   FlatView.prototype.setLight = () => false;

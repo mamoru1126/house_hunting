@@ -112,14 +112,13 @@
     };
     const areas = { closed: area(false, []), open: area(true, folded), walls: area(true, []) };
 
-    /* 壁の組ごとの、立っている部分（低く切るかどうかの判定用） */
-    const walls = plan.wallGroups.map(() => []);
-    cells.forEach(c => { if (c.solid.length && c.group < walls.length) c.solid.forEach(v => walls[c.group].push([c.rect, v[0], v[1]])); });
-    if (plan.balcony) {
-      const k = plan.wallGroups.findIndex(g => g.id === 'B');
-      const b = plan.balcony;
-      if (k >= 0) walls[k].push([[b[0], b[1], b[0] + 8, b[3]], 0, 111]);
-    }
+    /* 視線をさえぎる壁の箱 [範囲, 下, 上]。床の線や家具が壁に隠れるかを調べるのに使う */
+    const walls = mergeCells(X, Y, nx, ny, (i, j) => at(i, j).type === 'wall').map(r => [r, 0, H]);
+    plan.openings.forEach(o => {
+      const head = headOf(plan, o);
+      if (o.sill) walls.push([o.rect, 0, o.sill]);
+      if (head < H) walls.push([o.rect, head, H]);
+    });
 
     return setDoors({ plan, X, Y, nx, ny, cells, at, areas, walls, H }, 'closed');
   }
@@ -1117,7 +1116,15 @@
     for (let t = 0; t < 4; t++) {
       path = path.map((p, i) => i && i < path.length - 1 ? [(path[i - 1][0] + 2 * p[0] + path[i + 1][0]) / 4, (path[i - 1][1] + 2 * p[1] + path[i + 1][1]) / 4] : p);
     }
-    if (spec.neck) path.unshift([mid(spec.neck[0][0], spec.neck[1][0]), mid(spec.neck[0][1], spec.neck[1][1])]);
+    /* 線の端を、出入り口や収納のまん前までのばす（まっすぐ行けるときだけ） */
+    const straight = (p, q) => {
+      const n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 3) || 1;
+      for (let i = 0; i <= n; i++) if (all.some(r => inRect(r, p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n))) return false;
+      return true;
+    };
+    const [first, last] = spec.ends || [];
+    if (first && straight(first, path[0])) path.unshift(first);
+    if (last && straight(last, path[path.length - 1])) path.push(last);
     return { id: spec.id, label: spec.label, width: exact, level, pinch, path };
   }
 

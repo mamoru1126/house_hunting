@@ -27,7 +27,7 @@
   let eyeId = null;
   let box = { w: 1, h: 1, dpr: 1 };
 
-  const cam = { yaw: 30 * RAD, tilt: 50 * RAD, dist: 1800, x: 480, z: 240, fov: 28 * RAD };
+  const cam = { yaw: 30 * RAD, tilt: 66 * RAD, dist: 1800, x: 480, z: 240, fov: 28 * RAD };
   const me = { x: 300, z: 186, yaw: 0, pitch: -8 * RAD, fov: 62 * RAD };
   const EYE = 155;
 
@@ -160,7 +160,7 @@
     return c;
   }
 
-  const ISO = { yaw: 30 * RAD, tilt: 50 * RAD, fov: 28 * RAD };
+  const ISO = { yaw: 30 * RAD, tilt: 66 * RAD, fov: 28 * RAD };
   const TOP = { yaw: 0, tilt: 89.9 * RAD, fov: 12 * RAD };
 
   function goTo(roomId, opt) {
@@ -169,9 +169,9 @@
     if (mode === 'in') return;
     const base = mode === 'top' ? TOP : ISO;
     const rm = plan.rooms.find(r => r.id === roomId);
-    const yaw = mode === 'top' || !rm || rm.yaw == null ? base.yaw : rm.yaw * RAD;    // 扉や窓が奥に来る向き
-    const tilt = base.tilt;
-    const to = fit(rectOfRoom(roomId), yaw, tilt, base.fov, mode === 'top' ? 20 : roomId ? 70 : 120);
+    const yaw = mode === 'top' || !rm || rm.yaw == null ? base.yaw : rm.yaw * RAD;    // 壁に隠れずに家具が見える向き
+    const tilt = mode === 'iso' && o.tilt ? o.tilt : base.tilt;
+    const to = fit(rectOfRoom(roomId), yaw, tilt, base.fov, mode === 'top' ? 20 : roomId ? 150 : model.H);
     animate(cam, to, o.jump ? 0 : 420);
     $('r3-all').hidden = !roomId;
   }
@@ -213,56 +213,45 @@
     if (busy) redraw();
   }
 
-  /* 手前にあって中が見えなくなる壁だけ、低く切る */
+  /* 壁の高さ。立体では見る角度に関係なく、いつも全部の壁を立てておく。真上の図だけ低く切る */
+  let wallTop = 1e4;
   function setCuts() {
-    const n = plan.wallGroups.length;
-    const to = view.cutTo;
-    to.fill(1e4);
-    view.cut[n] = 1e4;                 // 壁でない物（家具・天井など）は切らない
-    if (mode === 'top') for (let i = 0; i < n; i++) to[i] = 118;
-    if (mode === 'iso') {
-      const p = pose().eye;
-      const rooms = plan.rooms.filter(r => focus ? r.id === focus : r.place || r.id === 'hall');
-      const pts = [];
-      rooms.forEach(r => r.rects.forEach(q => {
-        for (let a = 0; a < 5; a++) for (let b = 0; b < 5; b++) {
-          const x = q[0] + (q[2] - q[0]) * (a + 0.5) / 5;
-          const z = q[1] + (q[3] - q[1]) * (b + 0.5) / 5;
-          pts.push([x, 6, z], [x, 60, z]);
-        }
-      }));
-      const low = focus ? 15 : 40;
-      for (let i = 0; i < n; i++) {
-        let hit = 0;
-        for (const s of pts) {
-          if (model.walls[i].some(([r, h0, h1]) => crosses(s, p, r, h0, h1))) hit++;
-          if (hit > pts.length * 0.02) break;
-        }
-        /* 外の壁は、こちらを向いていれば低くする */
-        const out = plan.wallGroups[i].out;
-        const facing = out && out[0] * Math.sin(cam.yaw) + out[1] * Math.cos(cam.yaw) > 0.05;
-        to[i] = facing || hit > pts.length * 0.02 ? low : model.H;
-      }
-    }
-    let busy = false;
-    for (let i = 0; i < n; i++) {
-      if (view.cut[i] > 500 || to[i] > 500 || calm.matches) { view.cut[i] = to[i]; continue; }
-      const d = to[i] - view.cut[i];
-      if (Math.abs(d) < 0.6) view.cut[i] = to[i];
-      else { view.cut[i] += d * 0.22; busy = true; }
-    }
-    return busy;
+    const to = mode === 'top' ? 118 : mode === 'iso' ? model.H : 1e4;
+    const d = to - wallTop;
+    wallTop = wallTop > 500 || to > 500 || calm.matches || Math.abs(d) < 0.6 ? to : wallTop + d * 0.22;
+    view.cut.fill(wallTop);
+    view.cut[plan.wallGroups.length] = 1e4;      // 床や家具は切らない
+    return wallTop !== to;
   }
 
-  function crosses(s, e, r, h0, h1) {
+  /* 向こう側が見えない物（壁と、閉めた扉）を [範囲, 下, 上] で返す */
+  function solids() {
+    const shut = doors.state === 'closed' ? plan.openings.filter(o => ['door', 'closed', 'wide', 'closet'].includes(o.kind)).map(o => [o.rect, 0, plan.height.door]) : [];
+    return model.walls.concat(shut).map(([r, h0, h1]) => [r, h0, Math.min(h1, wallTop)]);
+  }
+
+  /* 床の上の線をさえぎる物：壁・閉めた扉・キッチン・家具 */
+  function blockers() {
+    const k = plan.kitchen;
+    const [x0, y0, x1, y1] = k.rect;
+    return solids().concat([[[x0, y0, x1, y0 + k.work], 0, k.top], [[x0, y0 + k.work, x1, y1], 0, k.counter]],
+      items.map(i => [RP.rectOf(i), i.type === 'table' ? i.h - 4 : 0, i.type === 'bed' ? i.h + 6 : i.h]));
+  }
+
+  /* 点 s から点 e へのまっすぐな線が、箱 [範囲, 下, 上] にさえぎられるか */
+  function crosses(s, e, q) {
+    const r = q[0];
     let t0 = 0;
     let t1 = 1;
-    for (const [o, d, a, b] of [[s[0], e[0] - s[0], r[0], r[2]], [s[1], e[1] - s[1], h0, h1], [s[2], e[2] - s[2], r[1], r[3]]]) {
-      if (Math.abs(d) < 1e-6) { if (o < a || o > b) return false; continue; }
-      const p = (a - o) / d;
-      const q = (b - o) / d;
-      t0 = Math.max(t0, Math.min(p, q));
-      t1 = Math.min(t1, Math.max(p, q));
+    for (let k = 0; k < 3; k++) {
+      const lo = k === 1 ? q[1] : k ? r[1] : r[0];
+      const hi = k === 1 ? q[2] : k ? r[3] : r[2];
+      const d = e[k] - s[k];
+      if (Math.abs(d) < 1e-6) { if (s[k] < lo || s[k] > hi) return false; continue; }
+      const a = (lo - s[k]) / d;
+      const b = (hi - s[k]) / d;
+      t0 = Math.max(t0, Math.min(a, b));
+      t1 = Math.min(t1, Math.max(a, b));
       if (t0 >= t1) return false;
     }
     return true;
@@ -294,6 +283,27 @@
     const font = (s, b) => (b ? '700 ' : '400 ') + s + 'px "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", sans-serif';
     const chosen = touched || focus ? item(sel) : null;
     const used = [];                    // 数字を書いた場所 [x, y, 幅]
+    const eye = pose().eye;
+    const block = mode === 'top' ? [] : blockers();      // 真上からは何も隠れない
+    const seen = (x, z) => { const s = [x, 2, z]; return !block.some(q => crosses(s, eye, q)); };
+
+    /* 床の上の折れ線を、見える所と隠れる所に分ける。それぞれ画面の点の列で返す */
+    const split = pts => {
+      const out = [];
+      for (let k = 1; k < pts.length; k++) {
+        const [p, q] = [pts[k - 1], pts[k]];
+        const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 8));
+        for (let i = 0; i < n; i++) {
+          const f = t => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+          const show = seen(...f((i + 0.5) / n));
+          const last = out[out.length - 1];
+          const to = f((i + 1) / n);
+          if (last && last.show === show) last.pts.push(at(to[0], to[1]));
+          else { const from = f(i / n); out.push({ show, pts: [at(from[0], from[1]), at(to[0], to[1])] }); }
+        }
+      }
+      return out;
+    };
 
     /* 図にある家電置き場 */
     if (focus === 'ldk' || mode === 'top') {
@@ -320,14 +330,11 @@
     if (chosen && !route) {
       const r = RP.rectOf(chosen);
       const lv = (result.items[chosen.id] || { level: 'ok' }).level;
-      polygon(c, [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]].map(q => at(q[0], q[1])));
-      c.lineWidth = 2;
-      c.strokeStyle = lv === 'ng' ? '#CF3A2B' : '#1D2B4F';
-      c.stroke();
+      split([[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]], [r[0], r[1]]]).forEach(q => stroke(c, q, lv === 'ng' ? '#CF3A2B' : '#1D2B4F', 2));
       if (focus || mode === 'top') {
         RP.gaps(model, items, chosen).forEach(g => {
           if (g.gap < 4 || g.gap > 420) return;
-          used.push(measure(c, at(g.from[0], g.from[1]), at(g.to[0], g.to[1]), RP.cm(g.gap), '#1D2B4F', font, used));
+          used.push(measure(c, split([g.from, g.to]), RP.cm(g.gap), '#1D2B4F', font, used));
         });
       }
     }
@@ -335,20 +342,21 @@
     const rt = route && result.routes.find(q => q.id === route);
     if (rt) {
       if (rt.path && rt.path.length) {
-        const pts = rt.path.map(q => at(q[0], q[1], 3));
-        c.beginPath();
-        pts.forEach((q, k) => k ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y));
-        c.lineJoin = 'round';
-        c.lineCap = 'round';
-        c.lineWidth = 6;
-        c.strokeStyle = 'rgba(255,255,255,0.8)';
-        c.stroke();
-        c.lineWidth = 3;
-        c.setLineDash([1, 7]);
-        c.strokeStyle = '#1D2B4F';
-        c.stroke();
-        c.setLineDash([]);
-        [pts[0], pts[pts.length - 1]].forEach((q, k) => {
+        split(rt.path).forEach(({ show, pts }) => {
+          c.beginPath();
+          pts.forEach((q, k) => k ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y));
+          c.lineJoin = 'round';
+          c.lineCap = 'round';
+          c.lineWidth = 6;
+          c.strokeStyle = 'rgba(255,255,255,0.8)';
+          if (show) c.stroke();
+          c.lineWidth = 3;
+          c.setLineDash([1, 7]);
+          c.strokeStyle = show ? '#1D2B4F' : 'rgba(29,43,79,0.4)';
+          c.stroke();
+          c.setLineDash([]);
+        });
+        [rt.path[0], rt.path[rt.path.length - 1]].map(q => at(q[0], q[1], 3)).forEach((q, k) => {
           c.beginPath();
           c.arc(q.x, q.y, 5, 0, 7);
           c.fillStyle = k ? '#1D2B4F' : '#fff';
@@ -358,7 +366,7 @@
           c.stroke();
         });
       }
-      if (rt.pinch && rt.width < 120) used.push(measure(c, at(rt.pinch[0][0], rt.pinch[0][1], 3), at(rt.pinch[1][0], rt.pinch[1][1], 3), RP.cm(rt.width), rt.level === 'ok' ? '#1D2B4F' : '#CF3A2B', font, used));
+      if (rt.pinch && rt.width < 120) used.push(measure(c, split(rt.pinch), RP.cm(rt.width), rt.level === 'ok' ? '#1D2B4F' : '#CF3A2B', font, used));
     }
 
     /* 部屋の名前（寸法の数字と重なるときは出さない） */
@@ -371,13 +379,15 @@
     plan.rooms.forEach(r => {
       if (near && !near.includes(r.id)) return;
       if (!r.main && !(mode === 'top' && !focus && wide > 26 && ['廊下', '玄関', '浴室', 'トイレ', '洗面'].includes(r.name))) return;
-      const free = [r.label].concat(r.labels || []).find(q => {
+      const spots = [r.label].concat(r.labels || []).filter(q => {
         if (items.some(i => { const k = RP.rectOf(i); return RP.inRect([k[0] - 30, k[1] - 14, k[2] + 30, k[3] + 14], q[0], q[1]); })) return false;
         const s = at(q[0], q[1]);
         return s.front && !used.some(u => Math.abs(u[0] - s.x) < u[2] / 2 + 26 && Math.abs(u[1] - s.y) < 20);
       });
-      if (!free) return;
-      const s = at(free[0], free[1]);
+      /* 床が壁に隠れて見えないときは、壁の上の高さに出す */
+      const free = spots.find(q => seen(q[0], q[1]));
+      if (!free && !spots.length) return;
+      const s = free ? at(free[0], free[1]) : at(r.label[0], r.label[1], model.H);
       c.font = font(r.main ? 13 : 10.5, true);
       c.lineWidth = 3.5;
       c.lineJoin = 'round';
@@ -394,31 +404,41 @@
     c.closePath();
   }
 
-  /* 寸法線：両端に短い止め、まん中に数字（ほかの数字と重なるときはずらす） */
-  function measure(c, a, b, text, color, font, used) {
+  /* 見える所は実線、壁や家具の向こうに隠れる所はうすい点線 */
+  function stroke(c, { show, pts }, color, width) {
+    c.save();
+    c.beginPath();
+    pts.forEach((q, k) => k ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y));
+    c.lineJoin = 'round';
+    c.lineWidth = width;
+    c.strokeStyle = color;
+    if (!show) { c.globalAlpha = 0.4; c.setLineDash([3, 4]); }
+    c.stroke();
+    c.restore();
+  }
+
+  /* 寸法線：両端に短い止め、見える部分のまん中に数字（ほかの数字と重なるときはずらす） */
+  function measure(c, runs, text, color, font, used) {
+    const a = runs[0].pts[0];
+    const end = runs[runs.length - 1];
+    const b = end.pts[end.pts.length - 1];
     const dx = b.x - a.x;
     const dy = b.y - a.y;
     const l = Math.hypot(dx, dy) || 1;
     const nx = -dy / l * 5;
     const ny = dx / l * 5;
-    const line = () => {
-      c.beginPath();
-      c.moveTo(a.x, a.y); c.lineTo(b.x, b.y);
-      c.moveTo(a.x + nx, a.y + ny); c.lineTo(a.x - nx, a.y - ny);
-      c.moveTo(b.x + nx, b.y + ny); c.lineTo(b.x - nx, b.y - ny);
-      c.stroke();
-    };
+    const stop = (p, show) => ({ show, pts: [{ x: p.x + nx, y: p.y + ny }, { x: p.x - nx, y: p.y - ny }] });
+    const lines = runs.concat(stop(a, runs[0].show), stop(b, end.show));
     c.lineCap = 'round';
-    c.lineWidth = 4;
-    c.strokeStyle = 'rgba(255,255,255,0.85)';
-    line();
-    c.lineWidth = 1.6;
-    c.strokeStyle = color;
-    line();
+    lines.filter(q => q.show).forEach(q => stroke(c, q, 'rgba(255,255,255,0.85)', 4));
+    lines.forEach(q => stroke(c, q, color, 1.6));
     c.font = font(12, true);
     const w = c.measureText(text).width + 10;
-    let x = (a.x + b.x) / 2;
-    let y = (a.y + b.y) / 2;
+    const size = q => Math.hypot(q.pts[q.pts.length - 1].x - q.pts[0].x, q.pts[q.pts.length - 1].y - q.pts[0].y);
+    const best = runs.filter(q => q.show).sort((p, q) => size(q) - size(p))[0];
+    const on = best && size(best) > 24 ? [best.pts[0], best.pts[best.pts.length - 1]] : [a, b];
+    let x = (on[0].x + on[1].x) / 2;
+    let y = (on[0].y + on[1].y) / 2;
     if (l < w + 8) { const s = Math.abs(dy) > Math.abs(dx) ? [w / 2 + 6, 0] : [0, -16]; x += s[0]; y += s[1]; }
     const inside = (p, q) => [clamp(p, w / 2 + 3, box.w - w / 2 - 3), clamp(q, 12, box.h - 12)];
     const free = ([p, q]) => !used.some(u => Math.abs(u[0] - p) < (u[2] + w) / 2 + 2 && Math.abs(u[1] - q) < 22);
@@ -662,7 +682,6 @@
       stand(e.id);
       say('なぞると見回せます。床を押すとそこへ歩きます。', 3600);
     } else {
-      view.cut.fill(model.H);
       if (was === 'in') Object.assign(cam, m === 'top' ? { yaw: TOP.yaw, tilt: TOP.tilt } : { yaw: ISO.yaw, tilt: ISO.tilt });
       goTo(focus, { jump: was === 'in' });
       say('');
@@ -708,7 +727,10 @@
     const pad = clamp(cam.dist / box.h * 5, 2, 14);
     items.forEach(i => test(RP.rectOf(i), i.h, i.id, pad));
     result.seats.forEach(s => test([s.x - 22, s.y - 22, s.x + 22, s.y + 22], 78, 'table', 0));
-    return best ? best.id : null;
+    if (!best) return null;
+    /* 壁や閉めた扉の向こうにある物はつかまない */
+    const hit = r.o.map((v, k) => v + (e[k] - v) * Math.max(0, best.t - 1e-4));
+    return solids().some(q => crosses(r.o, hit, q)) ? null : best.id;
   }
 
   const ptr = new Map();
@@ -801,7 +823,7 @@
       } else if (mode === 'top') pan(dx, dy);
       else {
         cam.yaw -= dx * 0.0075;
-        cam.tilt = clamp(cam.tilt + dy * 0.006, 24 * RAD, 86 * RAD);
+        cam.tilt = clamp(cam.tilt + dy * 0.006, 30 * RAD, 86 * RAD);
       }
       redraw();
     });
@@ -923,7 +945,7 @@
       const on = b.getAttribute('aria-pressed') === 'true';
       if (mode === 'in') setMode('iso');
       route = on ? null : spec.id;
-      goTo(spec.room);
+      goTo(spec.room, on ? null : { tilt: 77 * RAD });      // 道が壁に隠れにくいように、上のほうから見る
       refresh();
     });
     $('r3-matrix').addEventListener('click', e => {
@@ -1037,7 +1059,7 @@
     bindStage();
     $('r3-all').hidden = true;
     if (el.stage.classList.contains('is-flat')) say('この端末では3Dを表示できないため、真上からの図で表示しています。', 6000);
-    else say('家具はなぞって動かせます。空いている所をなぞると回り、2本指で拡大します。', 6000);
+    else say('家具はなぞって動かせます。ほかの所をなぞると回り、2本指で拡大します。', 6000);
     document.addEventListener('pointerdown', () => say(''), { once: true, capture: true });
 
     new ResizeObserver(resize).observe(el.stage);
