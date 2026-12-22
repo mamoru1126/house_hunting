@@ -1,6 +1,5 @@
 /* 部屋の3D：描画（WebGL2）。外部のライブラリは使わない。
-   部屋そのものは前もって計算した明るさの画像（扉を閉めたとき・開けたときの2枚）を貼り、
-   家具は置いた場所の明るさで塗る。 */
+   部屋そのものは前もって計算した明るさの画像を貼り、家具は置いた場所の明るさで塗る。 */
 (function (global) {
   'use strict';
 
@@ -84,9 +83,6 @@ flat in float vMat;
 flat in float vMode;
 flat in float vCut;
 uniform sampler2D uLight;
-uniform sampler2D uLightOpen;
-uniform float uDoor;
-uniform vec3 uClip;
 uniform sampler2DArray uTex;
 uniform vec4 uMat[${Object.keys(MATS).length}];
 uniform float uMetal[${Object.keys(MATS).length}];
@@ -115,8 +111,6 @@ vec3 toScreen(vec3 c) {
 
 void main() {
   if (vPos.y > vCut) discard;
-  /* 壁の中にしまう扉は、枠の内側でだけ見せる */
-  if (uClip.x > 0.5) { float a = uClip.x < 1.5 ? vPos.x : vPos.z; if (a < uClip.y || a > uClip.z) discard; }
   int m = int(vMat + 0.5);
   vec4 mi = uMat[m];
   vec3 an = abs(vLocN);
@@ -134,11 +128,7 @@ void main() {
 
   vec3 light;
   if (vMode < 0.5) {
-    if (uHasLight > 0.5) {
-      vec3 a = texture(uLight, vLm).rgb;
-      vec3 b = texture(uLightOpen, vLm).rgb;
-      light = mix(a * a, b * b, uDoor) * uRange;
-    }
+    if (uHasLight > 0.5) { light = texture(uLight, vLm).rgb; light = light * light * uRange; }
     else light = vec3(0.72 + 0.2 * n.y + 0.06 * n.x);
   } else if (vMode < 1.5) {
     light = vec3(0.84 + 0.12 * n.y + 0.08 * n.z + 0.05 * n.x);
@@ -206,29 +196,21 @@ layout(location=1) in vec3 aY;
 layout(location=2) in vec3 aCol;
 layout(location=3) in float aGroup;
 uniform mat4 uVP;
-uniform vec4 uMove;
 uniform float uCut[${GROUPS}];
 out vec3 vCol;
-out vec2 vAt;
 void main() {
   float cut = uCut[int(aGroup + 0.5)];
   float y = min(cut, aY.y);
   bool show = cut > aY.x + 0.3 && (aY.z > 0.5 || cut < aY.y - 0.05);
   vCol = aCol;
-  vAt = vec2(aXZ.x * uMove.z - aXZ.y * uMove.w, aXZ.x * uMove.w + aXZ.y * uMove.z) + uMove.xy;
-  gl_Position = show ? uVP * vec4(vAt.x, y + 0.02, vAt.y, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+  gl_Position = show ? uVP * vec4(aXZ.x, y + 0.02, aXZ.y, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
 }`;
   const CAP_FS = `#version 300 es
-precision highp float;
+precision mediump float;
 in vec3 vCol;
-in vec2 vAt;
-uniform vec3 uClip;
 uniform float uGain;
 out vec4 oCol;
-void main() {
-  if (uClip.x > 0.5) { float a = uClip.x < 1.5 ? vAt.x : vAt.y; if (a < uClip.y || a > uClip.z) discard; }
-  oCol = vec4(vCol * uGain, 1.0);
-}`;
+void main() { oCol = vec4(vCol * uGain, 1.0); }`;
 
   /* 1色だけの面（ガラス・床の印・建物の下のかげ） */
   const FLAT_VS = `#version 300 es
@@ -641,7 +623,6 @@ void main() {
     self.stat = stat;
     self.cut = new Float32Array(GROUPS).fill(1e4);
     self.objects = [];
-    self.leaves = [];
     self.lightReady = false;
 
     const program = (vs, fs) => {
@@ -692,9 +673,8 @@ void main() {
     const floor = new Mesh();
     const room = new Mesh();
     const top = new Mesh();
-    const doors = stat.leaves.map(() => new Mesh());
     stat.faces.forEach(f => {
-      const t = f.leaf != null ? doors[f.leaf] : f.floor ? floor : f.ceiling ? top : room;
+      const t = f.floor ? floor : f.ceiling ? top : room;
       let p = f.p;
       let u = f.u;
       let v = f.v;
@@ -728,7 +708,8 @@ void main() {
     self.free = g;
 
     /* 切り口 */
-    const capMesh = caps => {
+    {
+      const caps = stat.caps;
       const d = new Float32Array(caps.length * 4 * 9);
       const ix = new Uint16Array(caps.length * 6);
       let o = 0;
@@ -748,12 +729,8 @@ void main() {
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
       [[0, 2, 0], [1, 3, 8], [2, 3, 20], [3, 1, 32]].forEach(([l, n, q]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 36, q); });
       gl.bindVertexArray(null);
-      return { vao, count: ix.length };
-    };
-    self.capVao = capMesh(stat.caps);
-
-    /* 扉 */
-    self.leaves = stat.leaves.map((l, k) => ({ move: l, clip: l.clip || [0, 0, 0], mesh: self.upload(doors[k]), cap: capMesh(l.caps) }));
+      self.capVao = { vao, count: ix.length };
+    }
     /* 1枚の四角 */
     {
       const vao = gl.createVertexArray();
@@ -781,14 +758,11 @@ void main() {
     const an = gl.getExtension('EXT_texture_filter_anisotropic');
     if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
 
-    /* 明るさの画像（届くまでは無地の光）。扉を閉めたとき・開けたときの順 */
-    self.lightTex = [gl.TEXTURE0, gl.TEXTURE2].map(unit => {
-      const t = gl.createTexture();
-      gl.activeTexture(unit);
-      gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([160, 160, 160, 255]));
-      return t;
-    });
+    /* 明るさの画像（届くまでは無地の光） */
+    self.lightTex = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, self.lightTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([160, 160, 160, 255]));
 
     const mats = new Float32Array(Object.keys(MATS).length * 4);
     const metal = new Float32Array(Object.keys(MATS).length);
@@ -798,52 +772,49 @@ void main() {
     gl.uniform1fv(self.main.u.uMetal, metal);
     gl.uniform1i(self.main.u.uLight, 0);
     gl.uniform1i(self.main.u.uTex, 1);
-    gl.uniform1i(self.main.u.uLightOpen, 2);
     gl.uniform1f(self.main.u.uRange, RP.LIGHT.range);
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.CULL_FACE);
     gl.depthFunc(gl.LEQUAL);
   }
 
-  /* 明るさの画像（閉めたとき・開けたとき）を貼る。床の明るさは家具を塗るときにも使う */
-  View.prototype.setLight = function (imgs) {
+  /* 明るさの画像を貼る。床の明るさは家具を塗るときにも使う */
+  View.prototype.setLight = function (img) {
     const gl = this.gl;
     const size = this.stat.size;
-    if (imgs.some(q => q.naturalWidth !== size.width || q.naturalHeight !== size.height)) return false;
+    if (img.naturalWidth !== size.width || img.naturalHeight !== size.height) return false;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.lightTex);
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-    this.floors = imgs.map((img, k) => {
-      gl.activeTexture(k ? gl.TEXTURE2 : gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, this.lightTex[k]);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-      [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(q => gl.texParameteri(gl.TEXTURE_2D, q, gl.LINEAR));
-      [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(q => gl.texParameteri(gl.TEXTURE_2D, q, gl.CLAMP_TO_EDGE));
-      const c = document.createElement('canvas');
-      c.width = size.width;
-      c.height = size.height;
-      const x = c.getContext('2d', { willReadFrequently: true });
-      x.drawImage(img, 0, 0);
-      return this.stat.faces.filter(f => f.floor && f.lm).map(f => ({
-        r: [f.p[0], f.p[2], f.p[0] + f.v[0], f.p[2] + f.u[2]],
-        w: f.lm[2], h: f.lm[3],
-        d: x.getImageData(f.lm[0], f.lm[1], f.lm[2], f.lm[3]).data
-      }));
-    });
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR));
+    [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE));
+    const c = document.createElement('canvas');
+    c.width = size.width;
+    c.height = size.height;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(img, 0, 0);
+    this.floors = this.stat.faces.filter(f => f.floor && f.lm).map(f => ({
+      r: [f.p[0], f.p[2], f.p[0] + f.v[0], f.p[2] + f.u[2]],
+      w: f.lm[2], h: f.lm[3],
+      d: x.getImageData(f.lm[0], f.lm[1], f.lm[2], f.lm[3]).data
+    }));
     this.lightReady = true;
     return true;
   };
 
-  /* その場所の床の明るさ（k：0 は扉を閉めたとき、1 は開けたとき） */
-  View.prototype.floorLight = function (px, pz, k) {
+  /* その場所の床の明るさ */
+  View.prototype.floorLight = function (px, pz) {
     if (!this.floors) return [0.92, 0.92, 0.92];
-    const f = this.floors[k].find(q => px >= q.r[0] && px <= q.r[2] && pz >= q.r[1] && pz <= q.r[3]);
+    const f = this.floors.find(q => px >= q.r[0] && px <= q.r[2] && pz >= q.r[1] && pz <= q.r[3]);
     if (!f) return [0.8, 0.8, 0.8];
     const i = Math.round((pz - f.r[1]) / (f.r[3] - f.r[1]) * (f.w - 1));
     const j = Math.round((px - f.r[0]) / (f.r[2] - f.r[0]) * (f.h - 1));
     const o = (j * f.w + i) * 4;
-    return [0, 1, 2].map(q => (f.d[o + q] / 255) ** 2 * RP.LIGHT.range);
+    return [0, 1, 2].map(k => (f.d[o + k] / 255) ** 2 * RP.LIGHT.range);
   };
 
-  function averageLight(view, r, k) {
+  function averageLight(view, r) {
     const s = [0, 0, 0];
     let n = 0;
     let gx = 0;
@@ -851,7 +822,7 @@ void main() {
     for (let a = 0; a <= 4; a++) for (let b = 0; b <= 4; b++) {
       const x = r[0] - 12 + (r[2] - r[0] + 24) * a / 4;
       const z = r[1] - 12 + (r[3] - r[1] + 24) * b / 4;
-      const c = view.floorLight(x, z, k);
+      const c = view.floorLight(x, z);
       const l = (c[0] + c[1] + c[2]) / 3;
       s[0] += c[0]; s[1] += c[1]; s[2] += c[2];
       gx += l * (a - 2);
@@ -859,11 +830,9 @@ void main() {
       n++;
     }
     const l = Math.hypot(gx, gz) || 1;
-    const q = Math.min(1, l / 6);
-    return { amb: s.map(v => v / n), dir: [gx / l * q, 0, gz / l * q] };
+    const k = Math.min(1, l / 6);
+    return { amb: s.map(v => v / n), dir: [gx / l * k, 0, gz / l * k] };
   }
-  const bothLights = (view, r) => [averageLight(view, r, 0), averageLight(view, r, 1)];
-  const blend = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
 
   /* 家具を並べ直す */
   View.prototype.setItems = function (items, seats) {
@@ -887,7 +856,7 @@ void main() {
     items.forEach(it => {
       if (it.off) return;
       const mesh = shape([it.type, it.w, it.d, it.h].join('_'), () => SHAPES[it.type](it.w, it.d, it.h, g));
-      list.push({ mesh, x: it.x, z: it.y, rot: it.rot, light: bothLights(this, RP.rectOf(it)), id: it.id });
+      list.push({ mesh, x: it.x, z: it.y, rot: it.rot, light: averageLight(this, RP.rectOf(it)), id: it.id });
       shadowsOf(it).forEach(s => shadows.push(turn(s, it).concat(s[4], s[5])));
       const r = RP.rectOf(it);
       if (it.type !== 'table') boxes.push([[r[0], 0, r[1]], [r[2], it.type === 'bed' ? it.h : it.h, r[3]]]);
@@ -895,7 +864,7 @@ void main() {
     const chair = shape('chair', () => chairMesh(g));
     (seats || []).forEach(s => {
       const q = { x: s.x, y: s.y, rot: s.rot, w: RP.CHAIR.w, d: RP.CHAIR.d };
-      list.push({ mesh: chair, x: s.x, z: s.y, rot: s.rot, light: bothLights(this, [s.x - 20, s.y - 20, s.x + 20, s.y + 20]), id: 'chair' });
+      list.push({ mesh: chair, x: s.x, z: s.y, rot: s.rot, light: averageLight(this, [s.x - 20, s.y - 20, s.x + 20, s.y + 20]), id: 'chair' });
       shadows.push(turn([-20, -22, 20, 22], q).concat(18, 0.4));
     });
     this.objects = list;
@@ -919,12 +888,10 @@ void main() {
     gl.stencilMask(0xff);
     gl.depthMask(true);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
-    [gl.TEXTURE0, gl.TEXTURE2].forEach((unit, k) => { gl.activeTexture(unit); gl.bindTexture(gl.TEXTURE_2D, this.lightTex[k]); });
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.lightTex);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tex);
-    const open = opt.doors;             // 0 で閉、1 で開
-    /* しまいきった引き戸は描かない */
-    const shown = this.leaves.filter(l => l.move.kind !== 'slide' || open < 0.999).map(l => ({ l, q: RP.leafPose(l.move, open) }));
 
     const F = this.flat;
     const quad = (m, color, soft, cutY, flip) => {
@@ -984,8 +951,6 @@ void main() {
       gl.uniform1f(M.u.uHasLight, this.lightReady ? 1 : 0);
       gl.uniform1f(M.u.uGain, opt.gain || 1);
       gl.uniform1f(M.u.uFloorPass, 0);
-      gl.uniform1f(M.u.uDoor, open);
-      gl.uniform3f(M.u.uClip, 0, 0, 0);
       const s = this.shadows || [];
       gl.uniform1i(M.u.uShN, s.length);
       if (s.length) {
@@ -1011,18 +976,11 @@ void main() {
       still(this.roomVao);
       still(this.smallVao);
       if (inside) { still(this.topVao); still(this.smallTopVao); }
-      shown.forEach(({ l, q }) => {
-        gl.uniform4f(M.u.uMove, q.x, q.z, q.c, q.s);
-        gl.uniform3fv(M.u.uClip, l.clip);
-        gl.bindVertexArray(l.mesh.vao);
-        gl.drawElements(gl.TRIANGLES, l.mesh.count, l.mesh.type, 0);
-      });
-      gl.uniform3f(M.u.uClip, 0, 0, 0);
       this.objects.forEach(q => {
         const a = q.rot * Math.PI / 180;
         gl.uniform4f(M.u.uMove, q.x, q.z, Math.cos(a), Math.sin(a));
-        gl.uniform3fv(M.u.uAmb, blend(q.light[0].amb, q.light[1].amb, open));
-        gl.uniform3fv(M.u.uAmbDir, blend(q.light[0].dir, q.light[1].dir, open));
+        gl.uniform3fv(M.u.uAmb, q.light.amb);
+        gl.uniform3fv(M.u.uAmbDir, q.light.dir);
         gl.bindVertexArray(q.mesh.vao);
         gl.drawElements(gl.TRIANGLES, q.mesh.count, q.mesh.type, 0);
       });
@@ -1081,20 +1039,13 @@ void main() {
 
     /* 切り口 */
     if (!inside) {
-      const C = this.capP;
-      gl.useProgram(C.p);
-      gl.uniformMatrix4fv(C.u.uVP, false, vp);
-      gl.uniform1fv(C.u.uCut, this.cut);
-      gl.uniform1f(C.u.uGain, 1);
+      gl.useProgram(this.capP.p);
+      gl.uniformMatrix4fv(this.capP.u.uVP, false, vp);
+      gl.uniform1fv(this.capP.u.uCut, this.cut);
+      gl.uniform1f(this.capP.u.uGain, 1);
+      gl.bindVertexArray(this.capVao.vao);
       gl.disable(gl.CULL_FACE);
-      const cap = (v, q, clip) => {
-        gl.uniform4f(C.u.uMove, q.x, q.z, q.c, q.s);
-        gl.uniform3fv(C.u.uClip, clip);
-        gl.bindVertexArray(v.vao);
-        gl.drawElements(gl.TRIANGLES, v.count, gl.UNSIGNED_SHORT, 0);
-      };
-      cap(this.capVao, { x: 0, z: 0, c: 1, s: 0 }, [0, 0, 0]);
-      shown.forEach(({ l, q }) => cap(l.cap, q, l.clip));
+      gl.drawElements(gl.TRIANGLES, this.capVao.count, gl.UNSIGNED_SHORT, 0);
       gl.enable(gl.CULL_FACE);
     }
     windows(1);
@@ -1150,7 +1101,6 @@ void main() {
     if (plan.balcony) rect(plan.balcony, '#C9CBCB');
     plan.rooms.forEach(r => r.rects.forEach(q => rect(q, FLOOR[r.floor])));
     cells.forEach(q => { if (q.type === 'wall') rect(q.rect, WALL); });
-    const shut = opt.doors < 0.5;
     plan.openings.forEach(o => {
       const r = o.rect;
       const x = (r[2] - r[0]) > (r[3] - r[1]);
@@ -1158,21 +1108,15 @@ void main() {
       if (o.kind === 'entrance') { rect(r, BROWN); return; }
       rect(r, FLOOR.wood);
       if (o.kind === 'step') return;
-      if (o.kind === 'closet') {
-        if (shut) rect(x ? [r[0], r[1], r[2], r[1] + 3] : [r[0], r[1], r[0] + 3, r[3]], BROWN);
-        else RP.foldedRects(o).forEach(q => rect(q, BROWN));
-        return;
-      }
+      if (o.kind === 'closet') { rect(x ? [r[0], r[1], r[2], r[1] + 3] : [r[0], r[1], r[0] + 3, r[3]], BROWN); return; }
       const f = o.frame || 0;
       if (f) {
         rect(x ? [r[0], r[1], r[0] + f, r[3]] : [r[0], r[1], r[2], r[1] + f], BROWN);
         rect(x ? [r[2] - f, r[1], r[2], r[3]] : [r[0], r[3] - f, r[2], r[3]], BROWN);
       }
-      if (shut) {
-        const m = x ? (r[1] + r[3]) / 2 : (r[0] + r[2]) / 2;
-        const from = o.leafFrom || (x ? r[0] : r[1]);
-        rect(x ? [from, m - 2, r[2], m + 2] : [m - 2, from, m + 2, r[3]], BROWN);
-      }
+      const m = x ? (r[1] + r[3]) / 2 : (r[0] + r[2]) / 2;
+      const from = o.leafFrom || (x ? r[0] : r[1]);
+      rect(x ? [from, m - 2, r[2], m + 2] : [m - 2, from, m + 2, r[3]], BROWN);
     });
     const k = plan.kitchen;
     rect([k.rect[0], k.rect[1], k.rect[2], k.rect[1] + k.work], '#C9CCCE');
