@@ -94,7 +94,40 @@
   gap: 6px;
 }
 
-.r3-side button,
+.r3-doors {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 3px 3px 11px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+
+.r3-doors span {
+  margin-right: 5px;
+  color: var(--ink-2);
+  font: 400 12.5px/1 var(--gothic);
+}
+
+.r3-doors button {
+  min-width: 56px;
+  min-height: 36px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-2);
+  font: 700 13.5px/1 var(--gothic);
+  cursor: pointer;
+}
+
+.r3-doors button[aria-checked="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.r3-side > button,
 .r3-eyes button {
   min-height: 36px;
   padding: 0 11px;
@@ -173,8 +206,7 @@
   top: 60px;
 }
 
-.r3-stage.is-flat .r3-modes,
-.r3-stage.is-flat #r3-doors {
+.r3-stage.is-flat .r3-modes {
   display: none;
 }
 
@@ -612,7 +644,7 @@
     padding: 16px 24px 40px;
   }
 
-  .r3-side button,
+  .r3-side > button,
   .r3-eyes button {
     font-size: 13px;
   }

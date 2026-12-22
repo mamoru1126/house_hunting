@@ -95,19 +95,22 @@
     }
     const at = (i, j) => (i < 0 || j < 0 || i >= nx || j >= ny) ? null : cells[j * nx + i];
 
-    /* 家具を置けない所（壁・水まわり・収納の中・廊下） */
-    const canPlace = c => c && ((c.type === 'room' && c.room.place) || (c.type === 'open' && c.open.kind === 'wide'));
-    const blocked = mergeCells(X, Y, nx, ny, (i, j) => !canPlace(at(i, j)));
+    /* 家具を置けない所（壁・水まわり・収納の中・廊下）と、人が歩けない所（室内の視点用）。
+       扉を閉めたままなら引き戸は壁と同じ。開けたままなら通れるが、たたんだ収納の扉が部屋に出る */
     const far = 5000;
-    blocked.push([-far, -far, far, Y[0]], [-far, Y[ny], far, far], [-far, Y[0], X[0], Y[ny]], [X[nx], Y[0], far, Y[ny]]);
-    blocked.push(plan.kitchen.rect.slice());
-    (plan.posts || []).forEach(p => blocked.push(p.slice()));
-
-    /* 人が歩けない所（室内の視点用）。廊下と、開けた扉の所は通れる */
-    const canWalk = c => c && ((c.type === 'room' && (c.room.place || c.room.walk)) ||
-      (c.type === 'open' && ['wide', 'door', 'step'].includes(c.open.kind)));
-    const shut = mergeCells(X, Y, nx, ny, (i, j) => !canWalk(at(i, j)));
-    shut.push(blocked[blocked.length - 1 - (plan.posts || []).length], ...(plan.posts || []));
+    const around = [[-far, -far, far, Y[0]], [-far, Y[ny], far, far], [-far, Y[0], X[0], Y[ny]], [X[nx], Y[0], far, Y[ny]]];
+    const fixed = [plan.kitchen.rect.slice()].concat((plan.posts || []).map(p => p.slice()));
+    const folded = plan.openings.filter(o => o.kind === 'closet').flatMap(foldedRects);
+    const area = (open, leaves) => {
+      const canPlace = c => c && ((c.type === 'room' && c.room.place) || (open && c.type === 'open' && c.open.kind === 'wide'));
+      const canWalk = c => c && ((c.type === 'room' && (c.room.place || c.room.walk)) ||
+        (c.type === 'open' && (c.open.kind === 'step' || (open && ['wide', 'door'].includes(c.open.kind)))));
+      return {
+        blocked: mergeCells(X, Y, nx, ny, (i, j) => !canPlace(at(i, j))).concat(around, fixed, leaves),
+        shut: mergeCells(X, Y, nx, ny, (i, j) => !canWalk(at(i, j))).concat(fixed, leaves)
+      };
+    };
+    const areas = { closed: area(false, []), open: area(true, folded), walls: area(true, []) };
 
     /* 壁の組ごとの、立っている部分（低く切るかどうかの判定用） */
     const walls = plan.wallGroups.map(() => []);
@@ -118,7 +121,54 @@
       if (k >= 0) walls[k].push([[b[0], b[1], b[0] + 8, b[3]], 0, 111]);
     }
 
-    return { plan, X, Y, nx, ny, cells, at, blocked, shut, walls, H };
+    return setDoors({ plan, X, Y, nx, ny, cells, at, areas, walls, H }, 'closed');
+  }
+
+  /* 扉を常に閉める（closed）か、常に開ける（open）か。walls は扉を考えず壁だけを見るとき */
+  function setDoors(model, state) {
+    model.doors = state;
+    model.area = model.areas[state];
+    model.blocked = model.area.blocked;
+    model.shut = model.area.shut;
+    return model;
+  }
+
+  /* ---------- 扉の動き ---------- */
+
+  const FOLD = 2.4;                 // 収納の折れ戸1枚の厚さ
+
+  /* 収納の折れ戸：2枚で1組。4枚なら両わきに、2枚なら fold の側（書かなければ左か上）にたたむ。
+     表の面は座標の小さいほう（部屋のある側）を向く */
+  function foldPairs(o) {
+    const r = o.rect;
+    const alongX = (r[2] - r[0]) > (r[3] - r[1]);
+    const a0 = alongX ? r[0] : r[1];
+    const a1 = alongX ? r[2] : r[3];
+    const n = o.leaves || 2;
+    const dirs = n >= 4 ? [1, -1] : [['right', 'down'].includes(o.fold) ? -1 : 1];
+    return { alongX, a0, a1, front: (alongX ? r[1] : r[0]) + 0.6, n, w: (a1 - a0) / n, pairs: dirs.map(dir => ({ dir, jamb: dir > 0 ? a0 : a1 })) };
+  }
+
+  /* たたんだ折れ戸が部屋に出る範囲 */
+  function foldedRects(o) {
+    const q = foldPairs(o);
+    return q.pairs.map(p => {
+      const e = p.jamb + p.dir * FOLD * 2;
+      const a = [Math.min(p.jamb, e), Math.max(p.jamb, e)];
+      return q.alongX ? [a[0], q.front - q.w, a[1], q.front] : [q.front - q.w, a[0], q.front, a[1]];
+    });
+  }
+
+  /* 扉1枚の位置：t が 0 で閉、1 で開。平面で [cos, sin] だけ回してから [x, z] だけ動かす */
+  function leafPose(l, t) {
+    if (l.kind === 'slide') return { x: l.by[0] * t, z: l.by[1] * t, c: 1, s: 0 };
+    const turn = (p, a) => [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin(a) + p[1] * Math.cos(a)];
+    const a = l.turn * t * Math.PI / 2;
+    const arm = turn([l.joint[0] - l.axis[0], l.joint[1] - l.axis[1]], a);
+    /* 柱側の1枚は柱を軸に、もう1枚は1枚目の先を軸に逆へ回る */
+    const [from, to, b] = l.first ? [l.axis, l.axis, a] : [l.joint, [l.axis[0] + arm[0], l.axis[1] + arm[1]], -a];
+    const p = turn(from, b);
+    return { x: to[0] - p[0], z: to[1] - p[1], c: Math.cos(b), s: Math.sin(b) };
   }
 
   /* 条件に合うマスを大きな長方形にまとめる */
@@ -303,7 +353,17 @@
 
     /* --- 枠・扉・窓 --- */
     const glass = [];
+    /* 動く扉は、面を閉めた形で並べて、どの扉の面かを leaf に書いておく */
     const leaves = [];
+    const leaf = (g, move, make) => {
+      const from = faces.length;
+      const caps = faces.caps.length;
+      make();
+      for (let k = from; k < faces.length; k++) faces[k].leaf = leaves.length;
+      leaves.push(Object.assign({ group: g, caps: faces.caps.splice(caps) }, move));
+    };
+    /* 横に動いて壁の中にしまう扉。枠の内側（a から b）でだけ見える */
+    const slide = (alongX, by, a, b) => ({ kind: 'slide', by: alongX ? [by, 0] : [0, by], clip: [alongX ? 1 : 2, a - 0.3, b + 0.3] });
     plan.openings.forEach(o => {
       const r = o.rect;
       const g = groupAt(model, r);
@@ -325,14 +385,10 @@
         put(a1 - f, t0 - 0.9, 0, a1, t1 + 0.9, head, 'wood', COL.wood);
         put(a0 + f, t0 - 0.9, head - f, a1 - f, t1 + 0.9, head, 'wood', COL.wood);
       }
-      if (o.kind === 'closed') {
+      if (o.kind === 'door' || o.kind === 'closed') {
         const c = o.face || mid(t0, t1);
-        doorLeaf(put, a0 + f, a1 - f, c - 1.7, c + 1.7, head - f);
-      }
-      if (o.kind === 'door') {
-        const c = mid(t0, t1);
-        const back = o.slide === 'left' || o.slide === 'up';
-        leaves.push({ id: o.id, alongX, a0: a0 + f, a1: a1 - f, t0: c - 1.6, t1: c + 1.6, h: head - f, group: g, dir: back ? -1 : 1 });
+        const w = a1 - a0 - 2 * f;
+        leaf(g, slide(alongX, ['left', 'up'].includes(o.slide) ? -w : w, a0 + f, a1 - f), () => doorLeaf(put, a0 + f, a1 - f, c - 1.6, c + 1.6, head - f));
       }
       if (o.kind === 'wide') {
         /* 大きな引き戸：上枠と、端の縦枠 */
@@ -343,23 +399,30 @@
         const w = (a1 - 4 - from) / n;
         for (let k = 0; k < n; k++) {
           const c = mid(t0, t1) + (k - (n - 1) / 2) * 4;
-          leaves.push({ id: o.id + k, alongX, a0: from + w * k - (k ? 3 : 0), a1: from + w * (k + 1), t0: c - 1.6, t1: c + 1.6, h: D, group: g, dir: 1, travel: (n - k) * w });
+          leaf(g, slide(alongX, (n - k) * w, from, a1 - 4), () => doorLeaf(put, from + w * k - (k ? 3 : 0), from + w * (k + 1), c - 1.6, c + 1.6, D));
         }
       }
       if (o.kind === 'closet') {
-        /* 収納の扉（閉めた状態）。front は部屋のある側 */
-        const p0 = t0 + 0.6;
-        const n = o.leaves || 2;
-        put(a0 - 3, t0 - 0.9, 0, a0, t0 + 3, D + 3, 'wood', COL.wood);
-        put(a1, t0 - 0.9, 0, a1 + 3, t0 + 3, D + 3, 'wood', COL.wood);
+        /* 収納の折れ戸 */
+        const q = foldPairs(o);
+        const { front: p0, n, w } = q;
+        const lip = 0.15;                // 壁の面と重ならないように、枠を少し内側へ出す
+        put(a0 - 3, t0 - 0.9, 0, a0 + lip, t0 + 3, D + 3, 'wood', COL.wood);
+        put(a1 - lip, t0 - 0.9, 0, a1 + 3, t0 + 3, D + 3, 'wood', COL.wood);
         put(a0, t0 - 0.9, D, a1, t0 + 3, D + 3, 'wood', COL.wood);
-        const w = (a1 - a0) / n;
-        put(a0, p0 + 1.4, 0, a1, p0 + 2.4, D, 'wood', [40, 28, 23]);
-        for (let k = 0; k < n; k++) {
-          put(a0 + w * k + 0.25, p0, 1, a0 + w * (k + 1) - 0.25, p0 + 1.4, D - 0.5, 'wood', COL.wood, { skip: alongX ? 'S' : 'E' });
-          const hx = k % 2 === 0 ? a0 + w * (k + 1) - 5 : a0 + w * k + 5;
-          put(hx - 0.6, p0 - 2.4, 88, hx + 0.6, p0, 106, 'metal', COL.silver, { nocap: true });
-        }
+        q.pairs.forEach(({ dir, jamb }) => [0, 1].forEach(k => {
+          const lo = dir > 0 ? jamb + w * k : jamb - w * (k + 1);
+          const at2 = (a, t) => alongX ? [a, t] : [t, a];
+          leaf(g, {
+            kind: 'fold', first: k === 0, turn: alongX ? -dir : dir,
+            axis: at2(jamb, p0), joint: at2(jamb + dir * w, p0 + FOLD)
+          }, () => {
+            put(lo + 0.25, p0, 1, lo + w - 0.25, p0 + 1.4, D - 0.5, 'wood', COL.wood, { skip: alongX ? 'S' : 'E' });
+            put(lo, p0 + 1.4, 0.5, lo + w, p0 + FOLD, D - 0.3, 'wood', [40, 28, 23]);
+            const hx = jamb + dir * (w + 5);
+            if (k) put(hx - 0.6, p0 - 2.4, 88, hx + 0.6, p0, 106, 'metal', COL.silver, { nocap: true });
+          });
+        }));
       }
       if (o.kind === 'step') {
         put(a0, t0, 0, a1, t1, 1.6, 'wood', COL.wood, { nocap: true });
@@ -368,7 +431,7 @@
         put(a0, t0 - 0.8, 0, a0 + 4, t1 + 0.8, head, 'plain', COL.fixture);
         put(a1 - 4, t0 - 0.8, 0, a1, t1 + 0.8, head, 'plain', COL.fixture);
         put(a0 + 4, t0 - 0.8, head - 4, a1 - 4, t1 + 0.8, head, 'plain', COL.fixture);
-        put(a0 + 4, mid(t0, t1) - 1, 0, a1 - 4, mid(t0, t1) + 1, head - 4, 'plain', [226, 232, 233]);
+        leaf(g, slide(alongX, -(a1 - a0 - 8), a0 + 4, a1 - 4), () => put(a0 + 4, mid(t0, t1) - 1, 0.5, a1 - 4, mid(t0, t1) + 1, head - 4, 'plain', [226, 232, 233]));
       }
       if (o.kind === 'entrance') {
         put(a0, t0, 0, a0 + f, t1, head, 'metal', COL.sash);
@@ -481,7 +544,7 @@
     (plan.lamps || []).forEach(l => {
       const [w, d] = l.size;
       const [x, y] = l.at;
-      box(x - w / 2, y - d / 2, H - (l.h || 6), x + w / 2, y + d / 2, H, 'lamp', COL.lamp, NG, { skip: 'T', nocap: true, extra: { ceiling: true, emit: l.power, lit: false } });
+      box(x - w / 2, y - d / 2, H - (l.h || 6), x + w / 2, y + d / 2, H, 'lamp', COL.lamp, NG, { skip: 'T', nocap: true, extra: { ceiling: true, emit: l.power, emitOpen: l.open, lit: false } });
       lamps.push([x, y]);
     });
     (plan.pendants || []).forEach(p => {
@@ -555,15 +618,14 @@
   }
 
   /* 形が変わったら明るさの画像を使わないための目印 */
-  function fingerprint(faces) {
+  function fingerprint(stat) {
     let h = 2166136261;
-    faces.forEach(f => {
-      if (!f.lm) return;
-      f.p.concat(f.u, f.v, f.lm).forEach(v => {
-        h ^= Math.round(v * 10) & 0xffff;
-        h = Math.imul(h, 16777619);
-      });
+    const add = list => list.forEach(v => {
+      h ^= Math.round(v * 10) & 0xffff;
+      h = Math.imul(h, 16777619);
     });
+    stat.faces.forEach(f => { if (f.lm) add(f.p.concat(f.u, f.v, f.lm)); });
+    stat.leaves.forEach(l => { const q = leafPose(l, 1); add([q.x, q.z, q.c * 10, q.s * 10]); });
     return (h >>> 0).toString(16);
   }
 
@@ -672,9 +734,11 @@
   }
 
   /* from から to へまっすぐ歩いて、ぶつかる手前で止まる */
+  const BODY = 17;
+  const widen = r => [r[0] - BODY, r[1] - BODY, r[2] + BODY, r[3] + BODY];
+
   function walkTo(model, items, from, to) {
-    const pad = 17;
-    const rects = model.shut.concat(items.filter(i => !i.off).map(rectOf)).map(r => [r[0] - pad, r[1] - pad, r[2] + pad, r[3] + pad]);
+    const rects = model.shut.concat(items.filter(i => !i.off).map(rectOf)).map(widen);
     const dx = to[0] - from[0];
     const dy = to[1] - from[1];
     const len = Math.hypot(dx, dy) || 1;
@@ -696,6 +760,37 @@
     return [from[0] + dx * stop, from[1] + dy * stop];
   }
 
+  /* 閉めた扉の所に立っていたら、いちばん近い通れる所を返す */
+  function stepAside(model, p) {
+    const on = r => inRect(r, p[0], p[1]);
+    if (!model.plan.openings.some(o => ['wide', 'door'].includes(o.kind) && on(widen(o.rect)))) return p;
+    const fb = model.shut.map(widen);
+    if (isFree(fb, p[0], p[1])) return p;
+    let best = p;
+    let bestD = 1e9;
+    const xs = [p[0]].concat(fb.flatMap(r => [r[0], r[2]]));
+    const ys = [p[1]].concat(fb.flatMap(r => [r[1], r[3]]));
+    xs.forEach(x => ys.forEach(y => {
+      const d = Math.hypot(x - p[0], y - p[1]);
+      if (d < bestD && isFree(fb, x, y)) { best = [x, y]; bestD = d; }
+    }));
+    return best;
+  }
+
+  /* 行きたい所 goal との間に閉めた扉があって、その手前 at で止まったか */
+  function doorBetween(model, at, goal) {
+    const l = Math.hypot(goal[0] - at[0], goal[1] - at[1]);
+    if (model.doors !== 'closed' || l < 20) return false;
+    const n = 60;
+    const k = Math.min(1, 70 / l);      // 止まった所から70cm先まで見る
+    for (let i = 0; i <= n; i++) {
+      const x = at[0] + (goal[0] - at[0]) * k * i / n;
+      const y = at[1] + (goal[1] - at[1]) * k * i / n;
+      if (model.plan.openings.some(o => ['wide', 'door', 'closed'].includes(o.kind) && inRect(o.rect, x, y))) return true;
+    }
+    return false;
+  }
+
   /* ---------- 空きを測る ---------- */
 
   /* 長方形 r の side 側で、いちばん近い物までの距離 */
@@ -711,13 +806,6 @@
       best = { gap: Math.max(0, g), at: c, by };
     };
     model.blocked.forEach(o => see(o, 'wall'));
-    /* LDKと洋室②の間の引き戸は、閉めたときの位置までを測る */
-    model.plan.openings.forEach(o => {
-      if (o.kind !== 'wide') return;
-      const q = o.rect;
-      if (overlap(r[0], r[2], q[0], q[2]) > 0 && overlap(r[1], r[3], q[1], q[3]) > 0) return;
-      see(q, 'rail');
-    });
     items.forEach(o => { if (o.id !== selfId && !o.off) see(rectOf(o), o.id); });
     const from = dx ? [dx < 0 ? r[0] : r[2], best.at] : [best.at, dy < 0 ? r[1] : r[3]];
     best.from = from;
@@ -767,9 +855,11 @@
     const slots = seatSlots(model, items, table).filter(s => s.gap >= CHAIR.out + 4);
     const opposite = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' };
     let best = null;
+    /* 後ろを通れるだけ空いていれば、それ以上の広さは比べない */
+    const room = s => Math.min(s.gap, RULE.behind - 2);
     const judge = picked => {
-      const low = Math.min(...picked.map(s => Math.min(s.gap, 110)));
-      let score = low * 3 + picked.reduce((t, s) => t + Math.min(s.gap, 110), 0) / picked.length;
+      const low = Math.min(...picked.map(room));
+      let score = low * 3 + picked.reduce((t, s) => t + room(s), 0) / picked.length;
       picked.forEach(s => {
         const face = picked.some(q => q.side === opposite[s.side] && q.k === s.k);
         const pair = s.k !== 'mid' && picked.some(q => q.side === s.side && q.k !== s.k);
@@ -835,6 +925,7 @@
   /* 扉・窓・収納ごとの判定。家具の影響がある物だけ返す */
   function openingChecks(model, items) {
     const out = [];
+    const open = model.doors === 'open';
     model.plan.openings.forEach(o => (o.check || []).forEach(side => {
       const reach = 140;
       const f = frontDepth(items, o, side, reach);
@@ -842,10 +933,13 @@
       const name = o.name;
       const put = (lv, value, text, note) => out.push({ id: o.id, item: f.by, level: lv, value, text, label: name + 'の前', note });
       if (o.kind === 'closet') {
-        if (f.min >= RULE.closet) put('ok', f.min, cm(f.min), '扉を開けて出し入れできる');
-        else if (f.min >= RULE.closetNear) put('near', f.min, cm(f.min), '扉を開けると立つ場所が狭い（目安70cm）');
-        else if (widestRun(f.depths, f.step, RULE.closet) >= f.width * 0.5) put('near', f.min, cm(f.min), '半分しか開けられない');
-        else put('ng', f.min, cm(f.min), '扉が開けられない');
+        if (f.min >= RULE.closet) put('ok', f.min, cm(f.min), open ? '出し入れできる' : '扉を開けて出し入れできる');
+        else if (f.min >= RULE.closetNear) put('near', f.min, cm(f.min), (open ? '' : '扉を開けると') + '立つ場所が狭い（目安70cm）');
+        else if (widestRun(f.depths, f.step, RULE.closet) >= f.width * 0.5) put('near', f.min, cm(f.min), open ? '半分しか使えない' : '半分しか開けられない');
+        else put('ng', f.min, cm(f.min), open ? '前に立てない' : '扉が開けられない');
+      } else if (o.kind === 'wide' && !open) {
+        /* 閉めたままの引き戸は壁と同じ。ふさいでもよいが、開けられなくなることは伝える */
+        if (widestRun(f.depths, f.step, RULE.pass) < Math.min(RULE.pass, f.width - 2)) put('info', f.min, cm(f.min), '閉めたままなので前に置ける。開けて通ることはできなくなる');
       } else {
         /* 家具の手前に60cm以上あいている幅が、人の通れる幅 */
         const run = widestRun(f.depths, f.step, RULE.pass);
@@ -856,18 +950,12 @@
         else put('ok', f.min, cm(f.min), '出入りできる');
       }
     }));
-    /* 引き戸のレールの上に家具がないか */
-    model.plan.openings.filter(o => o.kind === 'wide').forEach(o => {
-      items.forEach(it => {
-        if (it.off) return;
-        const q = rectOf(it);
-        if (overlap(q[0], q[2], o.rect[0], o.rect[2]) > 0.5 && overlap(q[1], q[3], o.rect[1], o.rect[3]) > 0.5) {
-          if (!out.some(c => c.id === 'rail' && c.item === it.id)) {
-            out.push({ id: 'rail', item: it.id, level: 'near', label: 'LDKとの引き戸', note: '家具が引き戸の通り道にあって閉められない' });
-          }
-        }
-      });
-    });
+    /* 開けたままなら引き戸の線の上にも置けるが、閉められなくなることは伝える */
+    if (open) model.plan.openings.filter(o => o.kind === 'wide').forEach(o => items.forEach(it => {
+      const q = rectOf(it);
+      if (it.off || overlap(q[0], q[2], o.rect[0], o.rect[2]) <= 0.5 || overlap(q[1], q[3], o.rect[1], o.rect[3]) <= 0.5) return;
+      if (!out.some(c => c.id === 'rail' && c.item === it.id)) out.push({ id: 'rail', item: it.id, level: 'info', label: o.name, note: '引き戸の線の上に置いている。閉めるときは動かす' });
+    }));
     return out;
   }
 
@@ -887,7 +975,7 @@
 
   /* 部屋の中の格子。壁までの距離は最初に1回だけ測る */
   function walkGrid(model) {
-    if (model.grid) return model.grid;
+    if (model.area.grid) return model.area.grid;
     const step = 3;
     const place = model.plan.rooms.filter(r => r.place);
     let x1 = 0;
@@ -905,13 +993,13 @@
         wall[j * nx + i] = d;
       }
     }
-    model.grid = { step, nx, ny, wall };
-    return model.grid;
+    model.area.grid = { step, nx, ny, wall };
+    return model.area.grid;
   }
 
-  /* 通り道の計算で邪魔になる物（家具・しまった椅子・閉めた引き戸） */
-  function walkObstacles(model, items, seats) {
-    const list = model.plan.openings.filter(o => o.kind === 'wide').map(o => o.rect);
+  /* 通り道の計算で邪魔になる物（家具・しまった椅子） */
+  function walkObstacles(items, seats) {
+    const list = [];
     items.forEach(it => { if (!it.off) list.push(rectOf(it)); });
     (seats || []).forEach(s => {
       const h = CHAIR.w / 2;
@@ -925,7 +1013,7 @@
   /* 格子の各点から、いちばん近い壁・家具までの距離 */
   function clearance(model, items, seats) {
     const g = walkGrid(model);
-    const obs = walkObstacles(model, items, seats);
+    const obs = walkObstacles(items, seats);
     const clr = new Float32Array(g.wall.length);
     for (let j = 0, k = 0; j < g.ny; j++) {
       for (let i = 0; i < g.nx; i++, k++) {
@@ -1016,6 +1104,12 @@
       exact = gap;
       pinch = gapLine(one.r, two.r, lx, ly);
     }
+    /* 必ず通る決まった幅の所（入口のわきの壁の間など）のほうが狭ければ、そちら */
+    if (spec.neck) {
+      const [p, q] = spec.neck;
+      const w = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (w < exact - 0.1) { exact = w; pinch = spec.neck; }
+    }
     const level = exact >= RULE.pass ? 'ok' : exact >= RULE.passNear ? 'near' : 'ng';
 
     /* 見せるために角を丸める */
@@ -1023,6 +1117,7 @@
     for (let t = 0; t < 4; t++) {
       path = path.map((p, i) => i && i < path.length - 1 ? [(path[i - 1][0] + 2 * p[0] + path[i + 1][0]) / 4, (path[i - 1][1] + 2 * p[1] + path[i + 1][1]) / 4] : p);
     }
+    if (spec.neck) path.unshift([mid(spec.neck[0][0], spec.neck[1][0]), mid(spec.neck[0][1], spec.neck[1][1])]);
     return { id: spec.id, label: spec.label, width: exact, level, pinch, path };
   }
 
@@ -1140,7 +1235,11 @@
     const plan = model.plan;
     const lines = [];
     if (!fits(model, items, it)) {
-      lines.push({ level: 'ng', label: '置き場所', text: '入らない', note: '壁や家具にぶつかっている' });
+      /* 扉を考えなければ入るなら、ぶつかっているのは扉 */
+      const byDoor = fits(Object.assign({}, model, model.areas.walls), items, it);
+      lines.push(!byDoor ? { level: 'ng', label: '置き場所', text: '入らない', note: '壁や家具にぶつかっている' }
+        : model.doors === 'open' ? { level: 'ng', label: '収納の扉', text: '当たる', note: '開けたままの扉に家具が当たっている' }
+          : { level: 'ng', label: 'LDKとの引き戸', text: '閉められない', note: '引き戸の線の上に家具がかかっている' });
       return lines;
     }
     const r = rectOf(it);
@@ -1245,8 +1344,8 @@
   }
 
   return {
-    RULE, LIGHT, COL, CHAIR, FRONT, prepare, buildStatic, doorLeaf, faceList, packLight, fingerprint,
-    sizeOf, rectOf, placeAt, fits, settle, snap, walkTo, gaps, gapAt, chooseSeats, seatSlots, openingChecks,
+    RULE, LIGHT, COL, CHAIR, FRONT, prepare, setDoors, buildStatic, leafPose, foldedRects, packLight, fingerprint,
+    sizeOf, rectOf, placeAt, fits, settle, snap, walkTo, stepAside, doorBetween, gaps, gapAt, chooseSeats, seatSlots, openingChecks,
     clearance, route, check, trySpot, roomAt, worst, cm, inRect
   };
 });

@@ -23,7 +23,7 @@
   let mode = 'iso';
   let focus = null;                 // 寄っている部屋（null は全体）
   let touched = false;              // まだ何も触っていないうちは寸法線を出さない
-  let doors = { now: 1, to: 1 };    // 1 で開いている
+  const doors = { state: 'closed', now: 0 };    // 扉は常に閉める（closed）か、常に開ける（open）か。now は動きの途中（1 で開）
   let eyeId = null;
   let box = { w: 1, h: 1, dpr: 1 };
 
@@ -66,11 +66,12 @@
   }
 
   function encode() {
-    return items.map(i => i.id + '=' + [i.size === 'own' ? [i.w, i.d, i.h].join('x') : i.size, Math.round(i.x * 10) / 10, Math.round(i.y * 10) / 10, i.rot].concat(i.seats ? [i.seats] : []).join(',')).join('&');
+    return 'doors=' + doors.state + '&' + items.map(i => i.id + '=' + [i.size === 'own' ? [i.w, i.d, i.h].join('x') : i.size, Math.round(i.x * 10) / 10, Math.round(i.y * 10) / 10, i.rot].concat(i.seats ? [i.seats] : []).join(',')).join('&');
   }
 
   function decode(text) {
     const out = [];
+    const d = /(?:^|[#&])doors=(closed|open)(?:&|$)/.exec(String(text || ''));
     String(text || '').replace(/^#/, '').split('&').forEach(part => {
       const m = /^(table|fridge|bed2?)=([a-z0-9.x]+),(-?[\d.]+),(-?[\d.]+),(0|90|180|270)(?:,([24]))?$/.exec(part);
       if (!m) return;
@@ -81,7 +82,7 @@
       if (m[6] && it.seats) it.seats = +m[6];
       out.push(it);
     });
-    return ['table', 'fridge', 'bed'].every(t => out.some(i => i.id === t)) ? out : null;
+    return ['table', 'fridge', 'bed'].every(t => out.some(i => i.id === t)) ? { items: out, doors: d && d[1] } : null;
   }
 
   function save() {
@@ -89,16 +90,22 @@
   }
 
   function restore() {
-    let list = decode(location.hash);
-    if (!list) { try { list = decode(localStorage.getItem(KEY())); } catch (e) { list = null; } }
-    list = list || defaults();
-    /* 部屋の寸法が変わっていても、ぶつからない所に直す */
+    let saved = decode(location.hash);
+    if (!saved) { try { saved = decode(localStorage.getItem(KEY())); } catch (e) { saved = null; } }
+    const list = saved ? saved.items : defaults();
+    /* 部屋の寸法が変わっていても、壁にぶつからない所に直す。扉に当たっているときは動かさず、結果で知らせる */
+    RP.setDoors(model, 'walls');
     const done = [];
     list.forEach(it => {
       const p = RP.settle(model, done, it, it.x, it.y, 900);
       if (p) { it.x = p.x; it.y = p.y; }
       done.push(it);
     });
+    /* 扉の状態がない古いリンクは、閉めると家具が引き戸に当たるときだけ「開ける」にする */
+    RP.setDoors(model, 'closed');
+    doors.state = saved && saved.doors ? saved.doors : done.every(it => RP.fits(model, done, it)) ? 'closed' : 'open';
+    doors.now = doors.state === 'open' ? 1 : 0;
+    RP.setDoors(model, doors.state);
     return done;
   }
 
@@ -199,11 +206,6 @@
       t.keys.forEach(k => { t.obj[k] = t.from[k] + (t.to[k] - t.from[k]) * e; });
       if (p >= 1) { tweens = tweens.filter(q => q !== t); if (t.done) t.done(); } else busy = true;
     });
-    if (doors.now !== doors.to) {
-      const d = doors.to - doors.now;
-      doors.now = Math.abs(d) < 0.02 || calm.matches ? doors.to : doors.now + d * 0.2;
-      busy = true;
-    }
     if (view) {
       busy = setCuts() || busy;
       draw();
@@ -325,7 +327,7 @@
       if (focus || mode === 'top') {
         RP.gaps(model, items, chosen).forEach(g => {
           if (g.gap < 4 || g.gap > 420) return;
-          used.push(measure(c, at(g.from[0], g.from[1]), at(g.to[0], g.to[1]), RP.cm(g.gap), '#1D2B4F', font));
+          used.push(measure(c, at(g.from[0], g.from[1]), at(g.to[0], g.to[1]), RP.cm(g.gap), '#1D2B4F', font, used));
         });
       }
     }
@@ -356,7 +358,7 @@
           c.stroke();
         });
       }
-      if (rt.pinch && rt.width < 120) used.push(measure(c, at(rt.pinch[0][0], rt.pinch[0][1], 3), at(rt.pinch[1][0], rt.pinch[1][1], 3), RP.cm(rt.width), rt.level === 'ok' ? '#1D2B4F' : '#CF3A2B', font));
+      if (rt.pinch && rt.width < 120) used.push(measure(c, at(rt.pinch[0][0], rt.pinch[0][1], 3), at(rt.pinch[1][0], rt.pinch[1][1], 3), RP.cm(rt.width), rt.level === 'ok' ? '#1D2B4F' : '#CF3A2B', font, used));
     }
 
     /* 部屋の名前（寸法の数字と重なるときは出さない） */
@@ -392,8 +394,8 @@
     c.closePath();
   }
 
-  /* 寸法線：両端に短い止め、まん中に数字 */
-  function measure(c, a, b, text, color, font) {
+  /* 寸法線：両端に短い止め、まん中に数字（ほかの数字と重なるときはずらす） */
+  function measure(c, a, b, text, color, font, used) {
     const dx = b.x - a.x;
     const dy = b.y - a.y;
     const l = Math.hypot(dx, dy) || 1;
@@ -418,8 +420,10 @@
     let x = (a.x + b.x) / 2;
     let y = (a.y + b.y) / 2;
     if (l < w + 8) { const s = Math.abs(dy) > Math.abs(dx) ? [w / 2 + 6, 0] : [0, -16]; x += s[0]; y += s[1]; }
-    x = clamp(x, w / 2 + 3, box.w - w / 2 - 3);
-    y = clamp(y, 12, box.h - 12);
+    const inside = (p, q) => [clamp(p, w / 2 + 3, box.w - w / 2 - 3), clamp(q, 12, box.h - 12)];
+    const free = ([p, q]) => !used.some(u => Math.abs(u[0] - p) < (u[2] + w) / 2 + 2 && Math.abs(u[1] - q) < 22);
+    const spots = [[0, 0], [dx * 0.3, dy * 0.3], [-dx * 0.3, -dy * 0.3], [0, 23], [0, -23], [w + 6, 0], [-w - 6, 0]].map(([p, q]) => inside(x + p, y + q));
+    [x, y] = spots.find(free) || spots[0];
     c.fillStyle = '#fff';
     c.strokeStyle = color;
     c.lineWidth = 1;
@@ -487,8 +491,10 @@
 
   function showSpots() {
     const it = item(sel);
-    const html = kindOf(it).spots.filter(s => !s.tableOnly).map(s => {
+    /* tableOnly の所は、扉の状態によって置けるときだけ候補に出す */
+    const html = kindOf(it).spots.map(s => {
       const t = RP.trySpot(model, items, it, s);
+      if (s.tableOnly && t.level === 'ng') return '';
       const here = Math.abs(t.item.x - it.x) < 1.5 && Math.abs(t.item.y - it.y) < 1.5 && s.rot === it.rot;
       return '<button type="button" class="r3-spot" data-spot="' + s.id + '" aria-pressed="' + here + '" aria-label="' + esc(s.label) + '、' + SAY[t.level] + '">' + stamp(t.level) + esc(s.label) + '</button>';
     }).join('');
@@ -515,6 +521,31 @@
           return '<td><button type="button" data-type="' + t + '" data-size="' + s.id + '" data-spot="' + p.id + '" aria-label="' + esc(p.label + '、' + s.label + '、' + SAY[r.level]) + '">' + stamp(r.level) + '</button></td>';
         }).join('') + '</tr>').join('') + '</tbody></table>';
     }).join('');
+  }
+
+  /* ---------- 扉 ---------- */
+
+  function showDoors() {
+    document.querySelectorAll('#r3-doors button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.doors === doors.state)));
+    document.querySelectorAll('.r3-door-now').forEach(q => { q.textContent = doors.state === 'open' ? '開けたまま' : '閉めたまま'; });
+  }
+
+  function setDoors(state) {
+    if (state === doors.state) return;
+    doors.state = state;
+    RP.setDoors(model, state);
+    showDoors();
+    animate(doors, { now: state === 'open' ? 1 : 0 }, 480);
+    /* 出入り口に立っているときに閉めたら、部屋の中へよける */
+    if (mode === 'in') {
+      const to = RP.stepAside(model, [me.x, me.z]);
+      if (to[0] !== me.x || to[1] !== me.z) animate(me, { x: to[0], z: to[1] }, 300);
+    }
+    refresh();
+    showMatrix();
+    const hit = items.find(it => !RP.fits(model, items, it));
+    if (hit) say(nameOf(hit) + (state === 'open' ? 'が、開けた扉に当たります' : 'に当たって、引き戸を閉められません'), 4000);
+    else say('');
   }
 
   /* ---------- 家具を動かす ---------- */
@@ -634,6 +665,7 @@
       view.cut.fill(model.H);
       if (was === 'in') Object.assign(cam, m === 'top' ? { yaw: TOP.yaw, tilt: TOP.tilt } : { yaw: ISO.yaw, tilt: ISO.tilt });
       goTo(focus, { jump: was === 'in' });
+      say('');
     }
     redraw();
   }
@@ -794,6 +826,7 @@
         const f = floorAt(p.x, p.y);
         if (f) {
           const to = RP.walkTo(model, items, [me.x, me.z], f);
+          if (RP.doorBetween(model, to, f)) say('扉は閉めたままです。ほかの部屋へは下のボタンで移れます。', 3200);
           eyeId = null;
           showEyes();
           animate(me, { x: to[0], z: to[1] }, clamp(Math.hypot(to[0] - me.x, to[1] - me.z) * 2.4, 200, 900));
@@ -832,12 +865,7 @@
   function bindPanel() {
     document.querySelector('.r3-modes').addEventListener('click', e => { const b = e.target.closest('button'); if (b && view) setMode(b.dataset.mode); });
     $('r3-all').addEventListener('click', () => { focus = null; goTo(null); });
-    $('r3-doors').addEventListener('click', e => {
-      doors.to = doors.to ? 0 : 1;
-      e.currentTarget.textContent = doors.to ? '扉を閉める' : '扉を開ける';
-      e.currentTarget.setAttribute('aria-pressed', String(!doors.to));
-      redraw();
-    });
+    $('r3-doors').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setDoors(b.dataset.doors); });
     el.eyes.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { stand(b.dataset.eye); say(''); } });
     el.tabs.addEventListener('click', e => {
       const b = e.target.closest('button');
@@ -848,8 +876,7 @@
       const first = item('bed');
       const it = make('bed', 'bed2', first.size === 'own' ? null : first.size);
       const used = (RP.roomAt(model, first.x, first.y) || {}).id;
-      const spots = plan.furniture.bed.spots.filter(s => !s.tableOnly);
-      const list = spots.map(s => ({ s, t: RP.trySpot(model, items.concat(it), it, s) })).filter(q => q.t.level !== 'ng');
+      const list = plan.furniture.bed.spots.map(s => ({ s, t: RP.trySpot(model, items.concat(it), it, s) })).filter(q => q.t.level !== 'ng');
       const ok = list.find(q => (RP.roomAt(model, q.t.item.x, q.t.item.y) || {}).id !== used) || list[0];
       if (!ok) { say('2台目を置ける場所がありません'); return; }
       items.push(Object.assign(it, { x: ok.t.item.x, y: ok.t.item.y, rot: ok.s.rot }));
@@ -936,7 +963,14 @@
       if (mode !== 'in') { focus = null; goTo(null); }
       if (window.innerWidth < 900) window.scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' });
     });
-    window.addEventListener('hashchange', () => { const l = decode(location.hash); if (l) { items = restore(); if (!item(sel)) sel = 'table'; showCard(); refresh(); } });
+    window.addEventListener('hashchange', () => { if (!decode(location.hash)) return;
+      items = restore();
+      if (!item(sel)) sel = 'table';
+      showDoors();
+      showCard();
+      refresh();
+      showMatrix();
+    });
   }
 
   /* ---------- はじめる ---------- */
@@ -994,6 +1028,7 @@
     resize();
     start();
     showEyes();
+    showDoors();
     showTabs();
     showCard();
     showRoutes();
@@ -1011,13 +1046,12 @@
     el.gl.addEventListener('webglcontextlost', e => { e.preventDefault(); view = null; });
     el.gl.addEventListener('webglcontextrestored', start);
 
-    /* 明るさの画像。寸法を変えて画像が古いときは使わない */
-    if (plan.lightMark === RP.fingerprint(stat.faces)) {
-      const img = new Image();
-      img.src = 'data/room3d/' + plan.light + '?m=' + plan.lightMark;
-      await img.decode();
-      light = img;
-      if (view && view.setLight(img)) { view.setItems(items, result.seats); redraw(); }
+    /* 明るさの画像（扉を閉めたとき・開けたとき）。寸法を変えて画像が古いときは使わない */
+    if (plan.lightMark === RP.fingerprint(stat)) {
+      const imgs = ['closed', 'open'].map(k => Object.assign(new Image(), { src: 'data/room3d/' + plan.light[k] + '?m=' + plan.lightMark }));
+      await Promise.all(imgs.map(q => q.decode()));
+      light = imgs;
+      if (view && view.setLight(imgs)) { view.setItems(items, result.seats); redraw(); }
     }
   }
 
